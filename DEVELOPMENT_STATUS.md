@@ -1,0 +1,102 @@
+# Development status
+
+Last updated: 28 December 2026. **The 2026 development cycle is closed.** Phases 1 and 2 are finished, and Phase 3 is reserved for 2027.
+
+| Phase | State |
+| --- | --- |
+| 1. Local MVP | **Complete, tested locally** |
+| 2. Reliability and security | **Complete, tested locally** |
+| 3. AWS infrastructure | Planned for 2027, not started. See [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md). |
+| 4. Sylla integration | Standalone example only. The real connection needs explicit approval. |
+| 5. Extensions | Not planned |
+
+Nothing has been deployed. No AWS account has been used and no costs have been incurred.
+
+## Done
+
+**Phase 1:** job API, PDF and TXT extraction, chunks with page provenance, versioned result contract, OrbStack environment, demo.
+
+**Phase 2**
+
+- PDF parsing in a separate process with limits on time, memory and output, and without credentials
+- API keys with scopes, expiry and rotation. Request and document limits per client.
+- Upload policies tested against a storage server that enforces them
+- Leases with fencing, exponential backoff with jitter, a total attempt limit, recovery from killed workers
+- Dead-letter queue with commands to list and replay
+- Structured logs, correlation identifiers, metrics in CloudWatch format, local summary
+- Local data that survives `make down`
+- Load test and crash test in a separate, temporary stack
+
+**Preparation for AWS**
+
+- Lambda entry points for the API and the worker, with partial batch responses
+- Local-only code in its own package, and settings that refuse to mix local and AWS values
+- Learning roadmap with tasks and acceptance criteria. It contains no Terraform and no IAM policies on purpose.
+
+## Verified results
+
+Final audit on 28 December 2026: Apple M4, macOS 27.3.1, OrbStack.
+
+| Command | Result |
+| --- | --- |
+| `make lint`, `make types` (strict) | passed |
+| `make test` on macOS | 152 passed, 1 skipped (macOS does not enforce the memory limit) |
+| Lint, types and unit tests in a clean Linux container | passed, 153 tests |
+| `make test-integration` | 24 passed |
+| `make audit` | runtime: no known vulnerabilities. Development tools: one accepted finding, see [SECURITY.md](SECURITY.md). |
+| `make up demo` | both sample documents processed |
+| `make crash-test` | 60 of 60 completed after 6 killed workers and a database restart, one result each |
+| Outages of the event bridge, queue and storage, once by hand | no job lost, see [performance.md](docs/performance.md) |
+| `make load-test` | no failed documents. 229 per minute with one worker, 671 with four. **Local figures that depend on how busy the laptop is**, see [performance.md](docs/performance.md). |
+| `make down`, then `make up` | jobs, stored objects and queues identical before and after |
+| TablePro 0.92.1 | connected, same 10 jobs as in the database ([guide](docs/operations/tablepro.md)) |
+| Both Lambda handlers in the AWS Python 3.14 image, run locally | requests answered, a job without an upload failed as designed, only the malformed message returned to the queue |
+
+Checked on 25 December 2026 and not repeated by hand: 200 uploads with one form left 1 version, and 0 after deleting the job (the integration tests cover a smaller case). Four hostile PDFs (compressed 1 GB stream, 3 million operators, deep nesting, page loop) each ended within 2 seconds.
+
+GitHub Actions runs lint, strict types, the unit and integration tests, the dependency audit and the end-to-end demo on every push. The badge in the [README](README.md) shows the latest result.
+
+## Corrected in the final audit
+
+All five were found by reading the code and confirmed by a failing test before the fix. None of them lost a document.
+
+| Defect | Effect before the fix |
+| --- | --- |
+| The key tool accepted `--days 0` | It printed a key that never expires. Now refused. |
+| The answer to a successful "create" is lost and the SDK repeats the write | The API answered 500 although the job existed |
+| A database conflict while an expired `Idempotency-Key` record still exists | The API could return an old job instead of 503 |
+| Two temporary AWS error codes were missing from the list | 500 instead of 503 |
+| A request body that is not valid text | Correct status 400, but the message spoke of routing |
+
+## Investigated: Python crash reports on macOS
+
+On 25 December 2026, macOS reported eight times that Python had quit unexpectedly. **The cause was a unit test, not the application.** `test_crash_or_exhaustion_is_a_permanent_failure` starts a child process that ends itself with a segmentation fault, to prove that a crashing parser does not harm the worker. In the first seven reports, the crashed thread was inside `os.kill`, called by the process itself. The eighth was produced on purpose by running only that test file.
+
+The load and crash tests were not involved: they stop workers inside Linux containers, which macOS does not report. The test now ends its child with `SIGKILL`. The worker handles both signals in the same way, and macOS shows no window for this one.
+
+## Not verified
+
+The adapters for S3, SQS and DynamoDB are validated against local emulators only. [What the emulators cannot show](ARCHITECTURE.md#what-the-emulators-cannot-show) lists the differences.
+
+- **Anything on real AWS:** IAM, native S3 notifications, API Gateway, Lambda scaling and cold starts, whether CloudWatch accepts the metrics
+- **Transaction conflicts in DynamoDB.** DynamoDB Local does not produce them. Unit tests simulate them.
+- **Real-world PDFs.** Only synthetic documents were used, so extraction quality is unknown.
+- **Cost per document.** This needs AWS measurements.
+
+## Known limitations
+
+- The parser process has limits but is not a full sandbox ([ADR 0007](docs/adr/0007-isolated-pdf-parsing.md)).
+- API keys are static secrets ([ADR 0008](docs/adr/0008-client-access-control.md)).
+- A job stays `PENDING_UPLOAD` until a worker picks it up ([ADR 0003](docs/adr/0003-job-state-and-leases.md)).
+- An unused result object can remain if a worker is killed and no later attempt succeeds. Deleting the job removes it.
+- Documents have no maximum age, and the daily quota does not cap total storage ([SECURITY.md](SECURITY.md)).
+- No OCR. Tables and columns lose their structure.
+
+## Starting point for Phase 3
+
+1. Run `make setup`, `make up demo` and `make check`, to see that everything still works in 2027.
+2. Check `make audit`. If Pillow has a fixed release, update it and remove the exception from the `Makefile`.
+3. Read [What the emulators cannot show](ARCHITECTURE.md#what-the-emulators-cannot-show).
+4. Start [milestone 0](AWS_LEARNING_ROADMAP.md#milestone-0-a-safe-account): a safe account with a budget alert, before any other resource.
+
+Decide during Phase 3: how long documents are kept, how clients sign in, and the memory of the worker function. `terraform apply` needs explicit approval.

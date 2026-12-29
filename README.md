@@ -16,13 +16,17 @@
 ![Pydantic v2](https://img.shields.io/badge/Pydantic-v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker_Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![AWS S3 · SQS · DynamoDB](https://img.shields.io/badge/AWS_APIs-S3_%C2%B7_SQS_%C2%B7_DynamoDB-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)
-![pytest 172 unit · 25 integration](https://img.shields.io/badge/Tests-172_Unit_%C2%B7_25_Integration-6E9F18?style=for-the-badge&logo=pytest&logoColor=white)
+![pytest 173 unit · 25 integration](https://img.shields.io/badge/Tests-173_Unit_%C2%B7_25_Integration-6E9F18?style=for-the-badge&logo=pytest&logoColor=white)
 ![mypy strict](https://img.shields.io/badge/mypy-strict-2A6DB2?style=for-the-badge)
 ![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)
 
 <br />
 
-[Architecture](#-architecture) · [Pipeline](#-document-to-chunk-pipeline) · [Quick Start](#-quick-start) · [API Reference](#-api-reference) · [Benchmarks](#-testing-verification--benchmarks) · [Security](#-security--reliability) · [Roadmap](#-roadmap)
+[Architecture](#-architecture) · [Pipeline](#-document-to-chunk-pipeline) · [Quick Start](#-quick-start) · [API Reference](#-api-reference) · [Benchmarks](#-testing-verification--benchmarks) · [Security](#-security--reliability) · [Walkthrough](docs/architecture-walkthrough.md) · [Roadmap](#-roadmap)
+
+<br />
+
+<sub><b>Demo Walkthrough:</b> <a href="docs/architecture-walkthrough.md">3-minute architecture walkthrough script</a> · <i>Add your recorded screen-capture URL (Loom / YouTube / MP4) here once recorded.</i></sub>
 
 </div>
 
@@ -52,8 +56,8 @@ Transparency matters more than buzzwords. Here is exactly what is built, tested 
 
 | Component | Status | Notes |
 | --- | --- | --- |
-| FastAPI API, async worker, PDF/TXT parsing, chunking, retries, leases, RBAC scopes | **Implemented & Locally Tested** | `169 passed, 3 POSIX-skipped` on Windows Python 3.14; full Linux suite runs in GitHub Actions CI |
-| Storage, database & queue (`S3`, `DynamoDB`, `SQS` APIs) | **Implemented (Local Emulation Only)** | Tested previously on macOS/OrbStack (`RustFS`, `DynamoDB Local`, `ElasticMQ`); **not** run on this Windows host (Docker Desktop/WSL2 inactive) and **never** run on live AWS |
+| FastAPI API, async worker, PDF/TXT parsing, chunking, retries, leases, RBAC scopes | **Implemented & Tested (CI + Local)** | Passing on Linux GitHub Actions CI (`37ea4b3`) and on Windows (`170 passed, 3 POSIX-skipped`) |
+| Storage, database & queue (`S3`, `DynamoDB`, `SQS` APIs) | **Implemented & Tested (Local Emulation / CI)** | Passing against Docker Compose emulators (`RustFS`, `DynamoDB Local`, `ElasticMQ`) in GitHub Actions Linux CI (`37ea4b3`); **never** run on live AWS |
 | Distributed correlation & observability | **Implemented & Locally Tested** | `X-Correlation-ID` propagated API → Job → Queue (`job.retry`) → Worker Logs → `result.v1.json` + CloudWatch EMF JSON logs; OpenTelemetry deferred ([ADR 0009](docs/adr/0009-metrics-in-logs.md)) |
 | AWS Lambda handlers (`aws/api.py`, `aws/worker.py`) & `Dockerfile.lambda` | **Implemented (Not Yet Deployed)** | Handlers verified locally in the AWS Lambda Python 3.14 image with `Mangum` and `ReportBatchItemFailures`; `Dockerfile.lambda` authored, not yet built/pushed to ECR |
 | AWS Terraform (`infra/terraform/`): S3, SQS+DLQ, DynamoDB, Lambda, API Gateway, IAM, CloudWatch, ECR | **Validated & Mock-Tested (Not Applied to AWS)** | `terraform fmt -check`, `init -backend=false`, `validate`, and **6/6** mock-provider `.tftest.hcl` tests pass on Terraform `1.17.3` (`aws v5.100.0`), including optional retention rules. **Not applied or verified on live AWS.** |
@@ -318,7 +322,7 @@ Full reference and API key rotation guide: [docs/operations/configuration.md](do
 ```bash
 make lint               # Ruff lint + format check
 make types              # mypy --strict
-make test               # 172 unit tests (169 pass + 3 POSIX-skipped on Windows; all 172 on Linux)
+make test               # 173 unit tests (170 pass + 3 POSIX-skipped on Windows; all 173 on Linux)
 make test-integration   # 25 integration tests against Docker Compose emulators
 make check              # lint + types + unit + integration
 make audit              # pip-audit dependency vulnerability scan (locked + hashed)
@@ -328,7 +332,7 @@ make load-test          # Throughput & latency benchmark (temporary stack)
 cd infra/terraform && terraform init -backend=false && terraform validate && terraform test
 ```
 
-Every push to `main` and every pull request runs **lint, strict types, unit tests, dependency audit, integration tests, and the full containerized `make up demo` end-to-end check** in [GitHub Actions](.github/workflows/ci.yml).
+Every push to `main` and every pull request runs **lint, strict types, unit tests, dependency audit, integration tests, the full containerized `make up demo` end-to-end check, and Terraform `fmt` / `validate` / mock-provider `test` (root + modules)** in [GitHub Actions](.github/workflows/ci.yml).
 
 ### Measured Local Results
 
@@ -426,7 +430,7 @@ eventflow-ai-document-intake/
 
 - [x] **Phase 1 — Local Core:** FastAPI job API, PDF/TXT extraction, deterministic chunking, `result.v1.json`, Docker Compose stack, end-to-end demo
 - [x] **Phase 2 — Reliability & Security:** Subprocess PDF isolation, fencing leases, exponential backoff + jitter, DLQ replay, scoped/expiring API keys, rate limits, CloudWatch EMF structured logs, load & crash tests, Lambda handlers, correlation-ID propagation tests
-- [ ] **Phase 3 — AWS Infrastructure & Terraform** *(in progress)*: Modular Terraform (`ecr`, `dynamodb`, `storage`, `queues`, `iam`, `compute`, `api_gateway`, `monitoring`), native S3 `ObjectCreated` → SQS trigger, least-privilege IAM, encryption, `ReportBatchItemFailures`, CloudWatch alarms/dashboard, `Dockerfile.lambda`, and deployment/teardown guide **authored, formatted, validated, and mock-tested (5/5)**. **Remaining:** approve & execute `terraform apply`, verify on live AWS, configure GitHub OIDC CI/CD, and measure real cost ([docs/operations/aws-deployment.md](docs/operations/aws-deployment.md))
+- [ ] **Phase 3 — AWS Infrastructure & Terraform** *(in progress)*: Modular Terraform (`ecr`, `dynamodb`, `storage`, `queues`, `iam`, `compute`, `api_gateway`, `monitoring`), native S3 `ObjectCreated` → SQS trigger, least-privilege IAM, encryption, `ReportBatchItemFailures`, CloudWatch alarms/dashboard, `Dockerfile.lambda`, and deployment/teardown guide **authored, formatted, validated, and mock-tested (6/6)**. **Remaining:** approve & execute `terraform apply`, verify on live AWS, configure GitHub OIDC CI/CD, and measure real cost ([docs/operations/aws-deployment.md](docs/operations/aws-deployment.md))
 - [ ] **Phase 4 — Consumer Integration:** Connect a live downstream RAG/AI consumer with short-lived service authentication and per-user ownership enforcement
 
 ---

@@ -227,3 +227,21 @@ def test_correlation_ids_do_not_leak_across_batch_records(
     second_result = json.loads(system.store.results[result_key(ALPHA, second_id, attempt=1)])
     assert first_result["processing"]["correlation_id"] == "batch-trace-aaa1"
     assert second_result["processing"]["correlation_id"] == "batch-trace-bbb2"
+
+
+def test_duplicate_ignored_delivery_retains_job_correlation_id(
+    system: System, monkeypatch: pytest.MonkeyPatch, json_logs: _JsonLogCapture
+) -> None:
+    monkeypatch.setattr(worker, "_dependencies", lambda: (system.processor, system.queue))
+    trace_id = "dup-trace-5678"
+    job_id, _ = _create_and_stage(system, b"once only", correlation_id=trace_id)
+
+    event = {"Records": [_s3_event_record("msg-first", ALPHA, job_id, "v1")]}
+    assert worker.handler(event, None) == {"batchItemFailures": []}
+    assert worker.handler(
+        {"Records": [_s3_event_record("msg-dup", ALPHA, job_id, "v1")]}, None
+    ) == {"batchItemFailures": []}
+
+    ignored = [e for e in json_logs.entries if e["message"] == "message_ignored"]
+    assert len(ignored) == 1
+    assert ignored[0]["correlation_id"] == trace_id

@@ -90,15 +90,19 @@ The load and crash tests were not involved: they stop workers inside Linux conta
 | `uv run ruff format --check .` | passed (`92 files already formatted`) |
 | `uv run mypy --platform linux` | passed (`Success: no issues found in 42 source files`) |
 | `uv run mypy --platform win32` | passed (`Success: no issues found in 42 source files`) |
-| `uv run pytest -m "not integration"` (Windows, Python 3.14.7) | **169 passed, 3 skipped** (POSIX-only `SIGKILL`, `RLIMIT_FSIZE`, `RLIMIT_AS` in `test_isolation.py`), 25 deselected |
+| `uv run pytest -m "not integration"` (Windows, Python 3.14.7) | **170 passed, 3 skipped** (POSIX-only `SIGKILL`, `RLIMIT_FSIZE`, `RLIMIT_AS` in `test_isolation.py`), 25 deselected |
 | `terraform fmt -check -recursive` (`1.17.3`) | passed |
 | `terraform init -backend=false` (`hashicorp/aws v5.100.0`) | passed |
 | `terraform validate` (root + `storage`, `compute`, `api_gateway`) | passed (`Success! The configuration is valid.`) |
 | `terraform test` (mock-provider) | **6 passed, 0 failed** (root: 1, `storage`: 2, `compute`: 2, `api_gateway`: 1) |
-| `make test-integration` & Docker Compose startup | **blocked locally**: Docker Desktop service is stopped and WSL is not installed on this Windows host. Verify on Linux CI or a host with Docker running. |
+| `make test-integration` & Docker Compose startup | **passed in GitHub Actions Linux CI** (`37ea4b3`, `run 52528014135`); **blocked locally** on Windows (Docker Desktop stopped, WSL not installed) |
 | Live AWS deployment / `terraform apply` | **not run** (explicit approval required; no cloud costs incurred) |
 
 Fixes & improvements completed on 29 December 2026:
+
+- Added `terraform` job to `.github/workflows/ci.yml` (`hashicorp/setup-terraform` pinned to `v4.0.1` SHA, running `fmt -check -recursive`, `init -backend=false`, `validate`, and all 6 mock-provider `.tftest.hcl` tests across root + modules).
+- Bound `observability.correlation_id` in `DocumentProcessor._handle_unclaimed` when the job record exists so `message_ignored` and `extra_upload_removed` logs retain correlation IDs (`test_duplicate_ignored_delivery_retains_job_correlation_id`).
+- Confirmed repository visibility is `public` on GitHub and commit `37ea4b3` passed Linux CI (`quality` + `integration` + `make up demo`).
 
 - Guarded POSIX-only `resource` import and `setrlimit` calls in `src/knowledgeflow/processing/pdf.py` behind `sys.platform != "win32"` (Linux/macOS behavior unchanged), added `os.umask(0o077)` on POSIX, and skipped `SIGKILL` / `RLIMIT_FSIZE` / `RLIMIT_AS` tests on Windows in `tests/unit/test_isolation.py`.
 - Strengthened PDF parser isolation in `src/knowledgeflow/processing/isolation.py`: empty temporary `cwd`, `close_fds=True`, and parent-side bounded stdout read (`max_chars * 4 + 2 MiB`) with unit tests (`test_child_runs_in_empty_isolated_working_directory`, `test_parent_bounds_oversized_parser_output`).

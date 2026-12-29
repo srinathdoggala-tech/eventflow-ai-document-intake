@@ -165,30 +165,35 @@ class DocumentProcessor:
 
     def _handle_unclaimed(self, client_id: str, job_id: UUID, version_id: str | None) -> Outcome:
         job = self._repository.get(client_id, job_id)
-        if job is not None and job.status is not JobStatus.DELETED:
-            self._remove_extra_upload(job, version_id)
-        if job is not None and job.status in (JobStatus.PROCESSING, JobStatus.QUEUED):
-            # Another worker holds a valid lease. Keep this copy as a backup and look again just
-            # after the lease ends. By then the job is finished, or its worker is dead.
-            remaining = 0.0
-            if job.lease_expires_at is not None:
-                remaining = (job.lease_expires_at - utc_now()).total_seconds()
-            return Outcome(acknowledge=False, retry_after=max(math.ceil(remaining), 0) + 1)
-        if job is None or job.status is JobStatus.DELETED:
-            # An upload URL can outlive its job, so remove whatever arrived too late.
-            self._store.purge(
-                source_key=upload_key(client_id, job_id),
-                result_prefix=result_prefix(client_id, job_id),
+        token = observability.correlation_id.set(job.correlation_id) if job is not None else None
+        try:
+            if job is not None and job.status is not JobStatus.DELETED:
+                self._remove_extra_upload(job, version_id)
+            if job is not None and job.status in (JobStatus.PROCESSING, JobStatus.QUEUED):
+                # Another worker holds a valid lease. Keep this copy as a backup and look again
+                # just after the lease ends. By then the job is finished, or its worker is dead.
+                remaining = 0.0
+                if job.lease_expires_at is not None:
+                    remaining = (job.lease_expires_at - utc_now()).total_seconds()
+                return Outcome(acknowledge=False, retry_after=max(math.ceil(remaining), 0) + 1)
+            if job is None or job.status is JobStatus.DELETED:
+                # An upload URL can outlive its job, so remove whatever arrived too late.
+                self._store.purge(
+                    source_key=upload_key(client_id, job_id),
+                    result_prefix=result_prefix(client_id, job_id),
+                )
+            log_metrics(
+                logger,
+                "message_ignored",
+                service="worker",
+                metrics={"MessagesIgnored": 1},
+                job_id=job_id,
+                job_status=job.status if job else "MISSING",
             )
-        log_metrics(
-            logger,
-            "message_ignored",
-            service="worker",
-            metrics={"MessagesIgnored": 1},
-            job_id=job_id,
-            job_status=job.status if job else "MISSING",
-        )
-        return DONE
+            return DONE
+        finally:
+            if token is not None:
+                observability.correlation_id.reset(token)
 
     def _handle_transient_failure(self, job: Job, receive_count: int) -> None:
         try:

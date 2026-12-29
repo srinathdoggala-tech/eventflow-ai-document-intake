@@ -1,6 +1,6 @@
 # Development status
 
-Last updated: 29 December 2026. Phases 1 and 2 are complete locally. **Modular AWS Terraform, `Dockerfile.lambda`, CloudWatch monitoring definitions, correlation-ID tests, and deployment/teardown documentation are now authored** under `infra/terraform/` and `docs/operations/aws-deployment.md`. **Nothing has been applied or verified against live AWS.**
+Last updated: 29 December 2026. This repository extends the MIT-licensed **KnowledgeFlow** base (original author: **Leo Alavi**; baseline macOS/OrbStack results below retained with attribution). **Modular AWS Terraform, `Dockerfile.lambda`, CloudWatch monitoring definitions, correlation-ID and retention tests, parser isolation hardening, auth migration guide, deployment/teardown docs, and the walkthrough video are added by Srinath Doggala.** **Nothing has been applied or verified against live AWS.**
 
 | Phase | State |
 | --- | --- |

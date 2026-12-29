@@ -39,6 +39,7 @@
 ## Evaluator TL;DR (15-Second Scan)
 
 - **What it does:** Asynchronous event-driven microservice turning untrusted PDF/TXT uploads into deterministic, page-traceable JSON chunks (`result.v1.json`) via FastAPI, presigned S3 POST uploads, SQS/DLQ, DynamoDB conditional writes, and isolated PDF subprocess parsing.
+- **Provenance:** Transparently extends Leo Alavi's MIT-licensed KnowledgeFlow base with modular AWS Terraform, IAM hardening, CloudWatch monitoring, CI checks, expanded tests, and docs — see [Provenance & Contributions](#provenance--contributions).
 - **Verified in CI (`f440341`, run #8 — all 3 jobs green):** `quality` (`ruff`, `mypy --strict`, 173 unit tests, `pip-audit`), `integration` (Docker Compose emulators, 25 integration tests, `make up demo`), and `terraform` (`fmt`, `init -backend=false`, `validate`, 6/6 mock-provider tests).
 - **Local run:** `make setup && make up && make demo` (or Docker Compose directly on Windows — see [Quick Start](#-quick-start)).
 - **Deliberate omissions:** No chatbot, no embeddings, no vector DB, no OCR (`NO_EXTRACTABLE_TEXT`), no OpenTelemetry collector ([ADR 0009](docs/adr/0009-metrics-in-logs.md)), and **no live AWS `terraform apply`** (mock-tested only, zero cloud spend).
@@ -369,7 +370,7 @@ Every push to `main` and every pull request runs **lint, strict types, unit test
 
 ### Measured Local Results
 
-> **Disclaimer:** Recorded on a single laptop (**Apple M4, 10 cores, 24 GB RAM, OrbStack, Python 3.14**) against local emulators—**not AWS**. Use these figures to understand system behavior and bottleneck shape, not cloud latency or cost.
+> **Disclaimer:** These baseline figures in [docs/performance.md](docs/performance.md) are from the upstream audit on a single laptop (**Apple M4, 10 cores, 24 GB RAM, OrbStack, Python 3.14**) against local emulators—**not AWS**. Recent additions in this fork were verified on Windows 11 and GitHub Actions `ubuntu-latest` CI. Use these figures to understand system behavior and bottleneck shape, not cloud latency or cost.
 
 | Check | Result |
 | --- | --- |
@@ -491,11 +492,22 @@ eventflow-ai-document-intake/
 
 ---
 
+## Provenance & Contributions
+
+This repository (**EventFlow AI**) is built upon the MIT-licensed **KnowledgeFlow** codebase by **Leo Alavi** ([MIT License](LICENSE)). Upstream attribution is intentionally preserved in [LICENSE](LICENSE) and [pyproject.toml](pyproject.toml).
+
+| Origin | Scope |
+| --- | --- |
+| **Upstream base** *(Leo Alavi — KnowledgeFlow)* | Core FastAPI API, async worker, DynamoDB/S3/SQS adapters, local Docker Compose emulators (`DynamoDB Local`, `RustFS`, `ElasticMQ`), `pypdf` extraction & chunking, ADRs, baseline tests, example client (`examples/sylla_ingestion.py`), and the December 2026 macOS/OrbStack benchmark audit in [docs/performance.md](docs/performance.md). |
+| **Additions & hardening in this repo** *(Srinath Doggala — EventFlow AI)* | Modular AWS Terraform (`infra/terraform/`: `ecr`, `dynamodb`, `storage`, `queues`, `iam`, `compute`, `api_gateway`, `monitoring`) + native S3 `ObjectCreated` → SQS trigger + `6/6` mock-provider `.tftest.hcl` suites; shared `Dockerfile.lambda`; least-privilege API/Worker IAM roles (incl. `s3:ListBucket` fix on Worker role for `404` vs `403` `head_object` handling); optional prefix-scoped S3 retention rules & TTL/cleanup tests (`tests/unit/test_retention.py`); parser isolation hardening (empty temp `cwd`, `close_fds=True`, bounded stdout read, POSIX `umask 0077`) & Windows test compatibility; correlation-ID propagation tests, synchronous JSON log capture fix, and `correlation_id` binding on ignored/duplicate messages; scanned image-only, mixed/table-like, zero-page, corrupt, and multilingual/oversized PDF/TXT tests; GitHub Actions `terraform` CI job; `EventFlowAI` CloudWatch EMF namespace & OpenAPI branding; deployment/teardown guide, IAM/JWT auth migration guide, walkthrough script, and silent 1080p walkthrough video/GIF. |
+
+---
+
 ## Contributing & License
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for architecture rules, conditional-write test expectations, and contract versioning guidelines. Run `make check` and `make audit` before opening a pull request.
 
-Released under the **MIT License** — see [LICENSE](LICENSE) for full terms and copyright attribution.
+Released under the **MIT License** — see [LICENSE](LICENSE) for full terms and copyright notices (`Leo Alavi` for the upstream KnowledgeFlow base; `Srinath Doggala` for EventFlow AI additions and modifications).
 
 <br />
 

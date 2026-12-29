@@ -1,0 +1,11 @@
+# Copy to backend.hcl (ignored by Git) and fill in your bootstrap state resources.
+# Initialize with:
+#   terraform init -backend-config=backend.hcl
+#
+# Use Terraform 1.10+ native S3 locking (`use_lockfile = true`) or a DynamoDB lock table.
+
+bucket       = "REPLACE_WITH_YOUR_TFSTATE_BUCKET"
+key          = "eventflow-ai/prod/terraform.tfstate"
+region       = "ap-southeast-2"
+encrypt      = true
+use_lockfile = true

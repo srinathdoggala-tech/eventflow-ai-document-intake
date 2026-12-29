@@ -1,0 +1,36 @@
+# Copy to a local *.tfvars file (ignored by Git) before running terraform plan.
+# Never commit real API key lists, account IDs, or private emails.
+
+project_name = "eventflow-ai"
+environment  = "dev"
+aws_region   = "ap-southeast-2"
+
+# Prefer immutable digests in production:
+#   api_image_uri    = "<account>.dkr.ecr.<region>.amazonaws.com/eventflow-ai-dev@sha256:..."
+#   worker_image_uri = "<account>.dkr.ecr.<region>.amazonaws.com/eventflow-ai-dev@sha256:..."
+create_ecr_repository = true
+image_tag             = "v0.1.0"
+lambda_architecture   = "arm64"
+
+# Generate entries locally with:
+#   uv run python -m knowledgeflow.ops.api_keys client-alpha --days 90
+# Only SHA-256 hashes belong here — never plaintext keys.
+api_keys_json = "[]"
+
+# Set to an existing customer-managed KMS key ARN to encrypt DynamoDB, S3, SQS, ECR, and logs.
+# If null, AWS-managed encryption is enabled by default at zero extra key fee.
+kms_key_arn = null
+
+# Keep true in production; set false only when intentionally tearing down a non-prod stack.
+enable_pitr         = true
+deletion_protection = false
+s3_force_destroy    = false
+
+# Optional email for CloudWatch alarm notifications (requires manual subscription confirmation).
+alarm_email = null
+
+log_retention_days     = 30
+worker_memory_mb       = 2048
+worker_timeout_seconds = 150
+visibility_timeout_seconds = 900
+worker_max_concurrency = 5

@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+# Lambda container image for BOTH API and Worker functions.
+# Override the handler via Terraform image_config.command:
+#   API:    knowledgeflow.aws.api.handler
+#   Worker: knowledgeflow.aws.worker.handler
+#
+# The local Docker Compose Dockerfile remains unchanged.
+
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
+
+FROM public.ecr.aws/lambda/python:3.14 AS build
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+WORKDIR /build
+COPY pyproject.toml uv.lock README.md ./
+RUN uv export --quiet --locked --no-dev --extra aws --no-emit-project --format requirements-txt -o /tmp/requirements.txt \
+    && uv pip install --no-cache --system --target "${LAMBDA_TASK_ROOT}" --require-hashes -r /tmp/requirements.txt
+COPY src ./src
+RUN uv pip install --no-cache --system --no-deps --target "${LAMBDA_TASK_ROOT}" .
+
+FROM public.ecr.aws/lambda/python:3.14
+COPY --from=build "${LAMBDA_TASK_ROOT}" "${LAMBDA_TASK_ROOT}"
+ENV PYTHONUNBUFFERED=1
+CMD ["knowledgeflow.aws.api.handler"]

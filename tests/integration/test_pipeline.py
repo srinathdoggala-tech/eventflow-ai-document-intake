@@ -406,3 +406,24 @@ def test_other_client_cannot_read_the_job(api: TestClient) -> None:
 
 def test_readiness_against_running_services(api: TestClient) -> None:
     assert api.get("/health/ready").json()["status"] == "ok"
+
+
+def test_correlation_id_propagates_end_to_end(api: TestClient, poller: Poller) -> None:
+    trace_id = f"e2e-{uuid4().hex[:12]}"
+    data = b"correlation trace payload"
+    response = api.post(
+        "/v1/jobs",
+        headers={"X-Correlation-ID": trace_id},
+        json={"filename": "trace.txt", "content_type": "text/plain", "size_bytes": len(data)},
+    )
+    assert response.status_code == 201, response.text
+    assert response.headers["X-Correlation-ID"] == trace_id
+    created = response.json()
+    job_id = created["job"]["job_id"]
+    assert created["job"]["correlation_id"] == trace_id
+
+    upload(created, data)
+    finish(api, poller, job_id)
+    link = api.get(f"/v1/jobs/{job_id}/result").json()
+    result = httpx2.get(link["download_url"]).raise_for_status().json()
+    assert result["processing"]["correlation_id"] == trace_id

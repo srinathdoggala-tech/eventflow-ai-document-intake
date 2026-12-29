@@ -1,12 +1,12 @@
 # Development status
 
-Last updated: 28 December 2026. **The 2026 development cycle is closed.** Phases 1 and 2 are finished, and Phase 3 is reserved for 2027.
+Last updated: 29 December 2026. Phases 1 and 2 are complete locally. **Modular AWS Terraform, `Dockerfile.lambda`, CloudWatch monitoring definitions, correlation-ID tests, and deployment/teardown documentation are now authored** under `infra/terraform/` and `docs/operations/aws-deployment.md`. **Nothing has been applied or verified against live AWS.**
 
 | Phase | State |
 | --- | --- |
 | 1. Local MVP | **Complete, tested locally** |
 | 2. Reliability and security | **Complete, tested locally** |
-| 3. AWS infrastructure | Planned for 2027, not started. See [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md). |
+| 3. AWS infrastructure (Terraform) | **Authored, not applied / not AWS-verified**. See [docs/operations/aws-deployment.md](docs/operations/aws-deployment.md) and [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md). |
 | 4. Sylla integration | Standalone example only. The real connection needs explicit approval. |
 | 5. Extensions | Not planned |
 
@@ -27,11 +27,19 @@ Nothing has been deployed. No AWS account has been used and no costs have been i
 - Local data that survives `make down`
 - Load test and crash test in a separate, temporary stack
 
-**Preparation for AWS**
+**Preparation for AWS (authored 29 December 2026, not yet deployed)**
 
-- Lambda entry points for the API and the worker, with partial batch responses
+- Lambda entry points for the API and the worker, with partial batch responses (`ReportBatchItemFailures`)
+- Shared `Dockerfile.lambda` (`public.ecr.aws/lambda/python:3.14`) using locked `uv export --require-hashes`
+- Modular Terraform under `infra/terraform/`: `ecr`, `dynamodb`, `storage`, `queues`, `iam`, `compute`, `api_gateway`, and `monitoring`
+- Native S3 `s3:ObjectCreated:*` (`uploads/` prefix) → SQS notification with conditioned queue policy (`aws:SourceArn` + `aws:SourceAccount`)
+- Separate least-privilege IAM roles for API and Worker (no wildcard `*` resource grants; Worker omits `KF_API_KEYS`, `dynamodb:PutItem/Query/Scan`, `s3:PutObject` on documents, and `s3:GetObject` on results)
+- API Gateway HTTP API v2 with explicit route allowlist (intentionally excludes unauthenticated `GET /health/ready`), throttling, and JSON access logging
+- Pre-created CloudWatch log groups (explicit retention, `log_format = "Text"` to preserve EMF), SNS topic, 7 actionable metric alarms, and dashboard
+- Native Terraform mock-provider tests (`infra/terraform/tests/stack.tftest.hcl` and module tests under `modules/*/tests/`)
+- Deployment, post-deploy verification, and safe teardown guide in [docs/operations/aws-deployment.md](docs/operations/aws-deployment.md)
+- Correlation ID propagation unit tests (`tests/unit/test_correlation.py`) and end-to-end integration test (`tests/integration/test_pipeline.py`)
 - Local-only code in its own package, and settings that refuse to mix local and AWS values
-- Learning roadmap with tasks and acceptance criteria. It contains no Terraform and no IAM policies on purpose.
 
 ## Verified results
 
@@ -73,6 +81,20 @@ All five were found by reading the code and confirmed by a failing test before t
 On 25 December 2026, macOS reported eight times that Python had quit unexpectedly. **The cause was a unit test, not the application.** `test_crash_or_exhaustion_is_a_permanent_failure` starts a child process that ends itself with a segmentation fault, to prove that a crashing parser does not harm the worker. In the first seven reports, the crashed thread was inside `os.kill`, called by the process itself. The eighth was produced on purpose by running only that test file.
 
 The load and crash tests were not involved: they stop workers inside Linux containers, which macOS does not report. The test now ends its child with `SIGKILL`. The worker handles both signals in the same way, and macOS shows no window for this one.
+
+### 29 December 2026 checks (Windows 11 host)
+
+| Check | Result |
+| --- | --- |
+| `uv run ruff check .` | passed (`All checks passed!`) |
+| `uv run ruff format --check .` | passed (`89 files already formatted`) |
+| `uv run mypy --platform linux` | passed (`Success: no issues found in 42 source files`) |
+| Static Python audit of 20 Terraform/HCL files | passed (balanced syntax, module vars/outputs match, zero IAM wildcard `*` resources, zero hardcoded secrets) |
+| `uv run pytest -m "not integration"` | **blocked on Windows**: `src/knowledgeflow/processing/pdf.py` imports Unix-only `resource` (`ModuleNotFoundError`). Verify on Linux CI. |
+| `make test-integration` | **blocked locally**: Docker Desktop engine not running on this host. Verify on Linux CI / host with Docker running. |
+| `terraform init / validate / test` | **not run**: `terraform` CLI is not installed on this host. |
+
+Nothing in `infra/terraform/` has been applied to AWS.
 
 ## Not verified
 

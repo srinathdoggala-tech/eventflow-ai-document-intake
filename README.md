@@ -22,13 +22,37 @@
 
 <br />
 
-[Architecture](#-architecture) · [Pipeline](#-document-to-chunk-pipeline) · [Quick Start](#-quick-start) · [API Reference](#-api-reference) · [Benchmarks](#-testing-verification--benchmarks) · [Security](#-security--reliability) · [Walkthrough](docs/architecture-walkthrough.md) · [Roadmap](#-roadmap)
+[Architecture](#-architecture) · [Demo Video](#-demo-walkthrough-video) · [Pipeline](#-document-to-chunk-pipeline) · [Quick Start](#-quick-start) · [API Reference](#-api-reference) · [Benchmarks](#-testing-verification--benchmarks) · [Security](#-security--reliability) · [Roadmap](#-roadmap)
 
 <br />
 
-<sub><b>Demo Walkthrough:</b> <a href="docs/architecture-walkthrough.md">3-minute architecture walkthrough script</a> · <i>Add your recorded screen-capture URL (Loom / YouTube / MP4) here once recorded.</i></sub>
+<a href="docs/demo/eventflow-ai-demo.mp4">
+  <img src="docs/demo/eventflow-ai-demo.gif" alt="EventFlow AI — Silent 1080p Architecture & Verification Walkthrough (click for full MP4)" width="100%" />
+</a>
+
+<sub><b>▶ <a href="docs/demo/eventflow-ai-demo.mp4">Watch full 1080p silent demo video (85 s, MP4, no audio)</a></b> · <a href="docs/architecture-walkthrough.md">Read the 3-minute walkthrough script</a> · Uses real repo diagrams, local test/Terraform outputs, and GitHub Actions CI run #8 (<code>f440341</code>).</sub>
 
 </div>
+
+---
+
+## Evaluator TL;DR (15-Second Scan)
+
+- **What it does:** Asynchronous event-driven microservice turning untrusted PDF/TXT uploads into deterministic, page-traceable JSON chunks (`result.v1.json`) via FastAPI, presigned S3 POST uploads, SQS/DLQ, DynamoDB conditional writes, and isolated PDF subprocess parsing.
+- **Verified in CI (`f440341`, run #8 — all 3 jobs green):** `quality` (`ruff`, `mypy --strict`, 173 unit tests, `pip-audit`), `integration` (Docker Compose emulators, 25 integration tests, `make up demo`), and `terraform` (`fmt`, `init -backend=false`, `validate`, 6/6 mock-provider tests).
+- **Local run:** `make setup && make up && make demo` (or Docker Compose directly on Windows — see [Quick Start](#-quick-start)).
+- **Deliberate omissions:** No chatbot, no embeddings, no vector DB, no OCR (`NO_EXTRACTABLE_TEXT`), no OpenTelemetry collector ([ADR 0009](docs/adr/0009-metrics-in-logs.md)), and **no live AWS `terraform apply`** (mock-tested only, zero cloud spend).
+- **Key open decision:** Static SHA-256 API keys (4 KB Lambda env limit) → migrate to AWS IAM SigV4 or JWT/OAuth2 ([docs/operations/auth-migration.md](docs/operations/auth-migration.md)).
+
+---
+
+## Demo Walkthrough Video
+
+Silent 1080p (`1920×1080`, H.264, no audio) step-by-step walkthrough covering problem scope, architecture, pipeline contract, state machine & retry invariants, least-privilege IAM, real `ruff`/`mypy`/`pytest` correlation-ID output, real Terraform validation/mock tests, live GitHub Actions CI run `#8` (`f440341`), and honest AWS verification status:
+
+- **Full video:** [`docs/demo/eventflow-ai-demo.mp4`](docs/demo/eventflow-ai-demo.mp4) *(download or open directly in GitHub)*
+- **Animated preview:** embedded above ([`docs/demo/eventflow-ai-demo.gif`](docs/demo/eventflow-ai-demo.gif))
+- **Written script:** [`docs/architecture-walkthrough.md`](docs/architecture-walkthrough.md)
 
 ---
 
@@ -56,8 +80,8 @@ Transparency matters more than buzzwords. Here is exactly what is built, tested 
 
 | Component | Status | Notes |
 | --- | --- | --- |
-| FastAPI API, async worker, PDF/TXT parsing, chunking, retries, leases, RBAC scopes | **Implemented & Tested (CI + Local)** | Passing on Linux GitHub Actions CI (`37ea4b3`) and on Windows (`170 passed, 3 POSIX-skipped`) |
-| Storage, database & queue (`S3`, `DynamoDB`, `SQS` APIs) | **Implemented & Tested (Local Emulation / CI)** | Passing against Docker Compose emulators (`RustFS`, `DynamoDB Local`, `ElasticMQ`) in GitHub Actions Linux CI (`37ea4b3`); **never** run on live AWS |
+| FastAPI API, async worker, PDF/TXT parsing, chunking, retries, leases, RBAC scopes | **Implemented & Tested (CI + Local)** | Passing on Linux GitHub Actions CI (`f440341`, run #8) and on Windows (`170 passed, 3 POSIX-skipped`) |
+| Storage, database & queue (`S3`, `DynamoDB`, `SQS` APIs) | **Implemented & Tested (Local Emulation / CI)** | Passing against Docker Compose emulators (`RustFS`, `DynamoDB Local`, `ElasticMQ`) in GitHub Actions Linux CI (`f440341`, run #8); **never** run on live AWS |
 | Distributed correlation & observability | **Implemented & Locally Tested** | `X-Correlation-ID` propagated API → Job → Queue (`job.retry`) → Worker Logs → `result.v1.json` + CloudWatch EMF JSON logs; OpenTelemetry deferred ([ADR 0009](docs/adr/0009-metrics-in-logs.md)) |
 | AWS Lambda handlers (`aws/api.py`, `aws/worker.py`) & `Dockerfile.lambda` | **Implemented (Not Yet Deployed)** | Handlers verified locally in the AWS Lambda Python 3.14 image with `Mangum` and `ReportBatchItemFailures`; `Dockerfile.lambda` authored, not yet built/pushed to ECR |
 | AWS Terraform (`infra/terraform/`): S3, SQS+DLQ, DynamoDB, Lambda, API Gateway, IAM, CloudWatch, ECR | **Validated & Mock-Tested (Not Applied to AWS)** | `terraform fmt -check`, `init -backend=false`, `validate`, and **6/6** mock-provider `.tftest.hcl` tests pass on Terraform `1.17.3` (`aws v5.100.0`), including optional retention rules. **Not applied or verified on live AWS.** |
@@ -250,6 +274,15 @@ make up      # Build & start DynamoDB Local, RustFS, ElasticMQ, Event Bridge, AP
 make demo    # Submit synthetic PDF + TXT through the public API and print extracted chunks
 ```
 
+Without `make` (e.g., Windows PowerShell with Docker running):
+
+```powershell
+uv sync --locked
+Copy-Item .env.example .env
+docker compose up --build --detach --wait api worker
+uv run python examples/sylla_ingestion.py
+```
+
 Expected demo output:
 
 ```text
@@ -416,6 +449,7 @@ eventflow-ai-document-intake/
 │   └── ops/                   # CLI tools for DLQ replay and API key generation
 ├── tests/                     # Unit (incl. correlation propagation) + integration tests + hostile fixtures
 ├── docs/
+│   ├── demo/                  # Silent 1080p walkthrough MP4 + README preview GIF
 │   ├── images/                # Visual assets used in this README
 │   ├── adr/                   # 9 Architecture Decision Records
 │   ├── contracts/             # Published openapi.json & result.v1.schema.json

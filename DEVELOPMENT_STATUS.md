@@ -95,7 +95,7 @@ The load and crash tests were not involved: they stop workers inside Linux conta
 | `terraform init -backend=false` (`hashicorp/aws v5.100.0`) | passed |
 | `terraform validate` (root + `storage`, `compute`, `api_gateway`) | passed (`Success! The configuration is valid.`) |
 | `terraform test` (mock-provider) | **6 passed, 0 failed** (root: 1, `storage`: 2, `compute`: 2, `api_gateway`: 1) |
-| `make test-integration` & Docker Compose startup | **passed in GitHub Actions Linux CI** (`37ea4b3`, `run 52528014135`); **blocked locally** on Windows (Docker Desktop stopped, WSL not installed) |
+| `make test-integration` & Docker Compose startup | **passed in GitHub Actions Linux CI** (`f440341`, run #8 `52529332422`: `quality`, `terraform`, and `integration` all green); **blocked locally** on Windows (Docker Desktop stopped, WSL not installed) |
 | Live AWS deployment / `terraform apply` | **not run** (explicit approval required; no cloud costs incurred) |
 
 Fixes & improvements completed on 29 December 2026:

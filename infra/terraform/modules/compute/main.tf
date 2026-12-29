@@ -196,9 +196,9 @@ locals {
   }
 
   api_env = merge(local.shared_env, {
-    KF_API_KEYS           = var.api_keys_json
+    KF_API_KEYS            = var.api_keys_json
     KF_REQUESTS_PER_MINUTE = tostring(var.requests_per_minute)
-    KF_DOCUMENTS_PER_DAY  = tostring(var.documents_per_day)
+    KF_DOCUMENTS_PER_DAY   = tostring(var.documents_per_day)
   })
 }
 

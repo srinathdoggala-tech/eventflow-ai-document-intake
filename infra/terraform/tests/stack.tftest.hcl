@@ -5,7 +5,13 @@
 #   terraform init -backend=false
 #   terraform test
 
-mock_provider "aws" {}
+mock_provider "aws" {
+  mock_data "aws_iam_policy_document" {
+    defaults = {
+      json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}"
+    }
+  }
+}
 
 variables {
   project_name               = "eventflow-ai"
@@ -23,7 +29,7 @@ run "root_stack_wiring" {
   command = plan
 
   assert {
-    condition     = module.storage.documents_bucket_id != module.storage.results_bucket_id
+    condition     = local.documents_bucket_name != local.results_bucket_name
     error_message = "Documents and results must use separate S3 buckets."
   }
 

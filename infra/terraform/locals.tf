@@ -12,9 +12,9 @@ locals {
   api_function_name    = "${local.name_prefix}-api"
   worker_function_name = "${local.name_prefix}-worker"
 
-  api_log_group_name        = "/aws/lambda/${local.api_function_name}"
-  worker_log_group_name     = "/aws/lambda/${local.worker_function_name}"
-  apigw_log_group_name      = "/aws/apigateway/${local.name_prefix}"
+  api_log_group_name    = "/aws/lambda/${local.api_function_name}"
+  worker_log_group_name = "/aws/lambda/${local.worker_function_name}"
+  apigw_log_group_name  = "/aws/apigateway/${local.name_prefix}"
 
   effective_api_image_uri    = var.api_image_uri != null ? var.api_image_uri : "${module.ecr[0].repository_url}:${var.image_tag}"
   effective_worker_image_uri = var.worker_image_uri != null ? var.worker_image_uri : "${module.ecr[0].repository_url}:${var.image_tag}"

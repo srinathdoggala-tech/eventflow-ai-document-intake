@@ -39,12 +39,21 @@ def test_hanging_parser_is_killed_at_the_deadline() -> None:
 @pytest.mark.parametrize(
     "behaviour",
     [
-        "crash",
-        "output",
+        pytest.param(
+            "crash",
+            marks=pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGKILL"),
+        ),
+        pytest.param(
+            "output",
+            marks=pytest.mark.skipif(
+                sys.platform == "win32", reason="Windows does not enforce RLIMIT_FSIZE / SIGXFSZ"
+            ),
+        ),
         pytest.param(
             "memory",
             marks=pytest.mark.skipif(
-                sys.platform == "darwin", reason="macOS does not enforce RLIMIT_AS"
+                sys.platform in {"darwin", "win32"},
+                reason="macOS and Windows do not enforce RLIMIT_AS",
             ),
         ),
     ],

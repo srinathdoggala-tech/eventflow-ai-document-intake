@@ -8,9 +8,11 @@ import contextlib
 import io
 import json
 import os
-import resource
 import sys
 from typing import Any
+
+if sys.platform != "win32":
+    import resource
 
 from pypdf import PdfReader
 
@@ -53,17 +55,19 @@ def parse_pdf(data: bytes, *, max_pages: int, max_chars: int) -> list[str]:
 
 
 def _restrict_process(limits: dict[str, Any]) -> None:
-    def limit(kind: int, value: int) -> None:
-        # macOS refuses some limits, notably on address space. Linux applies all of them.
-        with contextlib.suppress(ValueError, OSError):
-            resource.setrlimit(kind, (value, value))
+    if sys.platform != "win32":
 
-    limit(resource.RLIMIT_CORE, 0)  # A core dump would write document content to disk.
-    limit(resource.RLIMIT_NPROC, 0)
-    # The CPU limit also ends the child if the worker itself dies and cannot kill it.
-    limit(resource.RLIMIT_CPU, int(limits["cpu_seconds"]))
-    limit(resource.RLIMIT_AS, int(limits["memory_bytes"]))
-    limit(resource.RLIMIT_FSIZE, int(limits["max_chars"]) * _MAX_UTF8_BYTES + 1024 * 1024)
+        def limit(kind: int, value: int) -> None:
+            # macOS refuses some limits, notably on address space. Linux applies all of them.
+            with contextlib.suppress(ValueError, OSError):
+                resource.setrlimit(kind, (value, value))
+
+        limit(resource.RLIMIT_CORE, 0)  # A core dump would write document content to disk.
+        limit(resource.RLIMIT_NPROC, 0)
+        # The CPU limit also ends the child if the worker itself dies and cannot kill it.
+        limit(resource.RLIMIT_CPU, int(limits["cpu_seconds"]))
+        limit(resource.RLIMIT_AS, int(limits["memory_bytes"]))
+        limit(resource.RLIMIT_FSIZE, int(limits["max_chars"]) * _MAX_UTF8_BYTES + 1024 * 1024)
 
 
 def main() -> None:

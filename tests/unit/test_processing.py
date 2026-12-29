@@ -16,7 +16,7 @@ from knowledgeflow.processing.extraction import ExtractedDocument, extract
 from knowledgeflow.processing.isolation import ExtractionLimits
 from knowledgeflow.processing.text import normalise
 from scripts.export_contracts import CONTRACTS, contracts, render
-from tests.documents import encrypted_pdf, pdf
+from tests.documents import encrypted_pdf, pdf, realistic_pdf, zero_page_pdf
 
 
 def chunk_spans(text: str, options: ChunkingOptions) -> list[chunking.Span]:
@@ -104,6 +104,29 @@ class TestExtraction:
         few_pages = replace(LIMITS, max_pages=1, max_chars=100)
         assert failure_code(pdf("a", "b"), ContentType.PDF, few_pages) == "LIMIT_EXCEEDED"
         assert failure_code(b"x" * 101, ContentType.TEXT, few_pages) == "LIMIT_EXCEEDED"
+
+    def test_rejects_zero_page_pdf(self) -> None:
+        assert failure_code(zero_page_pdf(), ContentType.PDF) == FailureCode.EMPTY_DOCUMENT
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 99 0 R >>",
+            b"%PDF-1.4\n%%EOF",
+            b"%PDF-1.7\n" + b"\x00\xff" * 64,
+        ],
+    )
+    def test_rejects_corrupt_pdf_structures(self, payload: bytes) -> None:
+        assert failure_code(payload, ContentType.PDF) in {
+            FailureCode.MALFORMED_DOCUMENT,
+            FailureCode.EMPTY_DOCUMENT,
+        }
+
+    def test_enforces_large_multipage_pdf_limits(self) -> None:
+        large = pdf(*(f"Page {i} " + "alpha beta gamma " * 20 for i in range(1, 13)))
+        assert failure_code(large, ContentType.PDF, LIMITS) == FailureCode.LIMIT_EXCEEDED
+        tight_chars = replace(LIMITS, max_pages=20, max_chars=500)
+        assert failure_code(large, ContentType.PDF, tight_chars) == FailureCode.LIMIT_EXCEEDED
 
 
 class TestChunking:
@@ -217,6 +240,48 @@ class TestResult:
             build_result(job, data, extract(data, ContentType.PDF, LIMITS)) for _ in range(2)
         )
         assert first.chunks == second.chunks
+
+    def test_realistic_multipage_pdf_preserves_structure_and_provenance(self) -> None:
+        sections = [
+            (
+                "1. System Overview",
+                [
+                    "EventFlow AI decouples uploads from asynchronous extraction using queues.",
+                    "- Clients request a presigned POST policy locked to exact file size.",
+                    "- Workers claim jobs via conditional DynamoDB updates and fencing leases.",
+                ],
+            ),
+            (
+                "2. Failure Handling & Recovery",
+                [
+                    "At-least-once delivery requires idempotent workers and attempt-scoped keys.",
+                    "Transient errors use exponential backoff with jitter: 5s up to 300s.",
+                    "Poison messages land in the dead-letter queue after max receive attempts.",
+                ],
+            ),
+            (
+                "3. International Text & Citations",
+                [
+                    "Normalized Unicode offsets track characters accurately (café, résumé).",
+                    "Every chunk carries deterministic IDs and page ranges for RAG citations.",
+                ],
+            ),
+        ]
+        data = realistic_pdf(sections)
+        extracted = extract(data, ContentType.PDF, LIMITS)
+        assert extracted.page_count == 3
+        job = self._job(ContentType.PDF, max_chars=240, overlap_chars=40)
+        result = build_result(job, data, extracted)
+        assert len(result.chunks) >= 3
+        assert result.chunks[0].chunk_id == f"{job.document_id}-00000"
+        assert "1. System Overview" in result.text
+        assert "café" in result.text
+        assert "résumé" in result.text
+        for chunk in result.chunks:
+            assert chunk.text == result.text[chunk.char_start : chunk.char_end]
+            assert chunk.page_start is not None
+            assert chunk.page_end is not None
+            assert 1 <= chunk.page_start <= chunk.page_end <= 3
 
 
 @pytest.mark.parametrize("name", ["result.v1.schema.json", "openapi.json"])

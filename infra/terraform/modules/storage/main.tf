@@ -35,12 +35,12 @@ variable "results_noncurrent_expiration_days" {
 locals {
   buckets = {
     documents = {
-      name                         = var.documents_bucket_name
-      noncurrent_expiration_days   = var.documents_noncurrent_expiration_days
+      name                       = var.documents_bucket_name
+      noncurrent_expiration_days = var.documents_noncurrent_expiration_days
     }
     results = {
-      name                         = var.results_bucket_name
-      noncurrent_expiration_days   = var.results_noncurrent_expiration_days
+      name                       = var.results_bucket_name
+      noncurrent_expiration_days = var.results_noncurrent_expiration_days
     }
   }
 }

@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Iterator
 from typing import Any
 from urllib.parse import quote
 from uuid import UUID
@@ -14,6 +15,32 @@ from knowledgeflow.domain.keys import result_key, upload_key
 from knowledgeflow.domain.models import JobStatus
 from knowledgeflow.observability import JsonFormatter
 from tests.unit.conftest import ALPHA, System
+
+
+class _JsonLogCapture(logging.Handler):
+    """Format records synchronously on emit, matching configure_logging in production."""
+
+    def __init__(self) -> None:
+        super().__init__(level=logging.INFO)
+        self.setFormatter(JsonFormatter())
+        self.entries: list[dict[str, Any]] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.entries.append(json.loads(self.format(record)))
+
+
+@pytest.fixture
+def json_logs() -> Iterator[_JsonLogCapture]:
+    handler = _JsonLogCapture()
+    root = logging.getLogger("knowledgeflow")
+    previous = root.level
+    root.setLevel(logging.INFO)
+    root.addHandler(handler)
+    try:
+        yield handler
+    finally:
+        root.removeHandler(handler)
+        root.setLevel(previous)
 
 
 def _s3_event_record(
@@ -47,11 +74,6 @@ def _retry_record(message_id: str, body: str) -> dict[str, Any]:
     }
 
 
-def _entries(caplog: pytest.LogCaptureFixture) -> list[dict[str, Any]]:
-    formatter = JsonFormatter()
-    return [json.loads(formatter.format(record)) for record in caplog.records]
-
-
 def _create_and_stage(
     system: System, data: bytes, correlation_id: str | None = None
 ) -> tuple[UUID, str]:
@@ -68,9 +90,8 @@ def _create_and_stage(
 
 
 def test_correlation_id_flows_api_to_s3_event_worker_logs_and_result(
-    system: System, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    system: System, monkeypatch: pytest.MonkeyPatch, json_logs: _JsonLogCapture
 ) -> None:
-    caplog.set_level(logging.INFO, logger="knowledgeflow")
     monkeypatch.setattr(worker, "_dependencies", lambda: (system.processor, system.queue))
     trace_id = "req-trace-0001"
 
@@ -78,14 +99,14 @@ def test_correlation_id_flows_api_to_s3_event_worker_logs_and_result(
     assert echoed == trace_id
     assert system.job(job_id).correlation_id == trace_id
 
-    api_created = [e for e in _entries(caplog) if e["message"] == "job_created"]
+    api_created = [e for e in json_logs.entries if e["message"] == "job_created"]
     assert len(api_created) == 1
     assert api_created[0]["correlation_id"] == trace_id
 
     event = {"Records": [_s3_event_record("msg-1", ALPHA, job_id, "v1")]}
     assert worker.handler(event, None) == {"batchItemFailures": []}
 
-    completed_logs = [e for e in _entries(caplog) if e["message"] == "job_completed"]
+    completed_logs = [e for e in json_logs.entries if e["message"] == "job_completed"]
     assert len(completed_logs) == 1
     assert completed_logs[0]["correlation_id"] == trace_id
 
@@ -95,9 +116,8 @@ def test_correlation_id_flows_api_to_s3_event_worker_logs_and_result(
 
 
 def test_retry_preserves_original_correlation_id_through_queue_and_result(
-    system: System, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    system: System, monkeypatch: pytest.MonkeyPatch, json_logs: _JsonLogCapture
 ) -> None:
-    caplog.set_level(logging.INFO, logger="knowledgeflow")
     monkeypatch.setattr(worker, "_dependencies", lambda: (system.processor, system.queue))
     original_id = "orig-trace-1234"
 
@@ -144,7 +164,7 @@ def test_retry_preserves_original_correlation_id_through_queue_and_result(
         "batchItemFailures": []
     }
 
-    completed_logs = [e for e in _entries(caplog) if e["message"] == "job_completed"]
+    completed_logs = [e for e in json_logs.entries if e["message"] == "job_completed"]
     assert len(completed_logs) == 1
     assert completed_logs[0]["correlation_id"] == original_id
 
@@ -156,9 +176,8 @@ def test_retry_preserves_original_correlation_id_through_queue_and_result(
 
 
 def test_generated_correlation_id_propagates_when_header_missing_or_invalid(
-    system: System, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    system: System, monkeypatch: pytest.MonkeyPatch, json_logs: _JsonLogCapture
 ) -> None:
-    caplog.set_level(logging.INFO, logger="knowledgeflow")
     monkeypatch.setattr(worker, "_dependencies", lambda: (system.processor, system.queue))
 
     job_id, generated = _create_and_stage(system, b"auto id", correlation_id="bad header value!!")
@@ -169,16 +188,15 @@ def test_generated_correlation_id_propagates_when_header_missing_or_invalid(
         None,
     ) == {"batchItemFailures": []}
 
-    completed_logs = [e for e in _entries(caplog) if e["message"] == "job_completed"]
+    completed_logs = [e for e in json_logs.entries if e["message"] == "job_completed"]
     assert completed_logs[-1]["correlation_id"] == generated
     stored = json.loads(system.store.results[result_key(ALPHA, job_id, attempt=1)])
     assert stored["processing"]["correlation_id"] == generated
 
 
 def test_correlation_ids_do_not_leak_across_batch_records(
-    system: System, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    system: System, monkeypatch: pytest.MonkeyPatch, json_logs: _JsonLogCapture
 ) -> None:
-    caplog.set_level(logging.INFO, logger="knowledgeflow")
     monkeypatch.setattr(worker, "_dependencies", lambda: (system.processor, system.queue))
 
     first_id, _ = _create_and_stage(system, b"first document", correlation_id="batch-trace-aaa1")
@@ -199,7 +217,7 @@ def test_correlation_ids_do_not_leak_across_batch_records(
 
     completed_by_job = {
         entry["job_id"]: entry["correlation_id"]
-        for entry in _entries(caplog)
+        for entry in json_logs.entries
         if entry["message"] == "job_completed"
     }
     assert completed_by_job[str(first_id)] == "batch-trace-aaa1"

@@ -195,9 +195,9 @@ data "aws_iam_policy_document" "worker" {
   }
 
   statement {
-    sid       = "DocumentsListVersions"
+    sid       = "DocumentsListBucket"
     effect    = "Allow"
-    actions   = ["s3:ListBucketVersions"]
+    actions   = ["s3:ListBucket", "s3:ListBucketVersions"]
     resources = [var.documents_bucket_arn]
   }
 

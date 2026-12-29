@@ -82,17 +82,30 @@ On 25 December 2026, macOS reported eight times that Python had quit unexpectedl
 
 The load and crash tests were not involved: they stop workers inside Linux containers, which macOS does not report. The test now ends its child with `SIGKILL`. The worker handles both signals in the same way, and macOS shows no window for this one.
 
-### 29 December 2026 checks (Windows 11 host)
+### 29 December 2026 audit & verification (Windows 11 host)
 
 | Check | Result |
 | --- | --- |
 | `uv run ruff check .` | passed (`All checks passed!`) |
-| `uv run ruff format --check .` | passed (`89 files already formatted`) |
+| `uv run ruff format --check .` | passed (`90 files already formatted`) |
 | `uv run mypy --platform linux` | passed (`Success: no issues found in 42 source files`) |
-| Static Python audit of 20 Terraform/HCL files | passed (balanced syntax, module vars/outputs match, zero IAM wildcard `*` resources, zero hardcoded secrets) |
-| `uv run pytest -m "not integration"` | **blocked on Windows**: `src/knowledgeflow/processing/pdf.py` imports Unix-only `resource` (`ModuleNotFoundError`). Verify on Linux CI. |
-| `make test-integration` | **blocked locally**: Docker Desktop engine not running on this host. Verify on Linux CI / host with Docker running. |
-| `terraform init / validate / test` | **not run**: `terraform` CLI is not installed on this host. |
+| `uv run mypy --platform win32` | passed (`Success: no issues found in 42 source files`) |
+| `uv run pytest -m "not integration"` (Windows, Python 3.14.7) | **160 passed, 3 skipped** (POSIX-only `SIGKILL`, `RLIMIT_FSIZE`, `RLIMIT_AS` in `test_isolation.py`), 25 deselected |
+| `terraform fmt -check -recursive` (`1.17.3`) | passed |
+| `terraform init -backend=false` (`hashicorp/aws v5.100.0`) | passed |
+| `terraform validate` (root + `storage`, `compute`, `api_gateway`) | passed (`Success! The configuration is valid.`) |
+| `terraform test` (mock-provider) | **5 passed, 0 failed** (root: 1, `storage`: 1, `compute`: 2, `api_gateway`: 1) |
+| `make test-integration` & Docker Compose startup | **blocked locally**: Docker Desktop service is stopped and WSL is not installed on this Windows host. Verify on Linux CI or a host with Docker running. |
+| Live AWS deployment / `terraform apply` | **not run** (explicit approval required; no cloud costs incurred) |
+
+Fixes made during this audit:
+
+- Guarded POSIX-only `resource` import and `setrlimit` calls in `src/knowledgeflow/processing/pdf.py` behind `sys.platform != "win32"` (Linux/macOS behavior unchanged), and skipped `SIGKILL` / `RLIMIT_FSIZE` / `RLIMIT_AS` tests on Windows in `tests/unit/test_isolation.py`.
+- Added `s3:ListBucket` on `documents_bucket_arn` to the Worker IAM role (`infra/terraform/modules/iam/main.tf`) so `head_object` returns `404 NoSuchKey`/`NoSuchVersion` instead of `403 AccessDenied` for missing uploads.
+- Fixed `tests/unit/test_correlation.py` and `tests/integration/test_pipeline.py` to capture structured JSON logs synchronously on emit (matching production `configure_logging`) rather than formatting `caplog.records` after the `correlation_id` contextvar resets.
+- Added realistic multi-page PDF, zero-page PDF, corrupt PDF structure, and large multi-page limit tests in `tests/documents.py` and `tests/unit/test_processing.py`.
+- Formatted `locals.tf`, `modules/compute/main.tf`, and `modules/storage/main.tf`, added `mock_data "aws_iam_policy_document"` to `.tftest.hcl` files, and fixed root `stack.tftest.hcl` to assert against plan-known `local.documents_bucket_name != local.results_bucket_name`.
+- Added concise walkthrough script in [docs/architecture-walkthrough.md](docs/architecture-walkthrough.md).
 
 Nothing in `infra/terraform/` has been applied to AWS.
 

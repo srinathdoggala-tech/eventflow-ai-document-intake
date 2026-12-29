@@ -11,6 +11,8 @@ from knowledgeflow.domain.errors import DocumentError, FailureCode
 from knowledgeflow.processing.pdf import RESOURCE_LIMIT_EXIT_CODE
 
 _CHILD_MODULE = "knowledgeflow.processing.pdf"
+_MAX_UTF8_BYTES = 4
+_OUTPUT_HEADROOM_BYTES = 2 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -45,8 +47,10 @@ def parse_pdf_isolated(
         "memory_bytes": limits.memory_bytes,
         "cpu_seconds": int(limits.timeout_seconds) + 1,
     }
+    max_output_bytes = limits.max_chars * _MAX_UTF8_BYTES + _OUTPUT_HEADROOM_BYTES
     # Output goes to a file, because RLIMIT_FSIZE can bound a file but not a pipe.
-    with tempfile.TemporaryFile() as output:
+    # An empty working directory limits accidental relative-path reads or writes.
+    with tempfile.TemporaryDirectory() as workdir, tempfile.TemporaryFile() as output:
         try:
             finished = subprocess.run(  # noqa: S603 - fixed command, no shell, no user input
                 [sys.executable, "-s", "-P", "-m", module],
@@ -54,6 +58,8 @@ def parse_pdf_isolated(
                 stdout=output,
                 stderr=subprocess.DEVNULL,  # Library warnings can quote document content.
                 env=child_environment(),
+                cwd=workdir,
+                close_fds=True,
                 timeout=limits.timeout_seconds,
                 check=False,
             )
@@ -70,7 +76,12 @@ def parse_pdf_isolated(
         if finished.returncode != 0:
             raise ParserUnavailableError(f"parser exited with status {finished.returncode}")
         output.seek(0)
-        reply = json.loads(output.read())
+        raw = output.read(max_output_bytes + 1)
+        if len(raw) > max_output_bytes:
+            raise DocumentError(
+                FailureCode.LIMIT_EXCEEDED, "The document needs too many resources to process."
+            )
+        reply = json.loads(raw)
     if "code" in reply:
         raise DocumentError(FailureCode(reply["code"]), reply["message"])
     pages: list[str] = reply["pages"]

@@ -16,7 +16,7 @@ from knowledgeflow.processing.extraction import ExtractedDocument, extract
 from knowledgeflow.processing.isolation import ExtractionLimits
 from knowledgeflow.processing.text import normalise
 from scripts.export_contracts import CONTRACTS, contracts, render
-from tests.documents import encrypted_pdf, pdf, realistic_pdf, zero_page_pdf
+from tests.documents import encrypted_pdf, pdf, realistic_pdf, scanned_image_pdf, zero_page_pdf
 
 
 def chunk_spans(text: str, options: ChunkingOptions) -> list[chunking.Span]:
@@ -127,6 +127,37 @@ class TestExtraction:
         assert failure_code(large, ContentType.PDF, LIMITS) == FailureCode.LIMIT_EXCEEDED
         tight_chars = replace(LIMITS, max_pages=20, max_chars=500)
         assert failure_code(large, ContentType.PDF, tight_chars) == FailureCode.LIMIT_EXCEEDED
+
+    def test_rejects_scanned_image_only_pdf_without_ocr(self) -> None:
+        assert failure_code(scanned_image_pdf(pages=2), ContentType.PDF) == (
+            FailureCode.NO_EXTRACTABLE_TEXT
+        )
+
+    def test_mixed_blank_and_table_like_multipage_pdf(self) -> None:
+        data = pdf(
+            "Quarterly Report\nItem    Qty   Total\nAlpha   12    120.00",
+            "",
+            "Appendix Notes\n- Verified checksum\n- No OCR applied",
+        )
+        document = extract(data, ContentType.PDF, LIMITS)
+        assert document.page_count == 3
+        assert [(p.number, bool(p.text)) for p in document.pages] == [
+            (1, True),
+            (2, False),
+            (3, True),
+        ]
+        assert "Alpha" in document.pages[0].text
+        assert "Appendix Notes" in document.pages[2].text
+
+    def test_multilingual_emoji_and_oversized_txt(self) -> None:
+        raw = "\ufeffLine 1 — café\r\nمی\u200cخواهم 🚀\r\n\r\nLine 4".encode()
+        document = extract(raw, ContentType.TEXT, LIMITS)
+        assert document.page_count is None
+        assert "café" in document.pages[0].text
+        assert "می\u200cخواهم 🚀" in document.pages[0].text
+        assert "\r" not in document.pages[0].text
+        oversized = ("a" * 10_001).encode()
+        assert failure_code(oversized, ContentType.TEXT, LIMITS) == FailureCode.LIMIT_EXCEEDED
 
 
 class TestChunking:

@@ -1,6 +1,6 @@
 # AWS learning roadmap 2027
 
-This is a self-study plan for putting KnowledgeFlow on AWS. It contains tasks, questions and acceptance criteria. It deliberately contains no Terraform, no IAM policies and no finished commands.
+This is a self-study plan for putting EventFlow AI on AWS. It contains tasks, questions and acceptance criteria. It deliberately contains no Terraform, no IAM policies and no finished commands.
 
 **How to use it.** Work through the milestones in order. Before each exercise, write down what you expect. Then do it, and compare. A wrong prediction that you can explain is worth more than a correct result that you cannot.
 
@@ -419,7 +419,7 @@ Do not add NAT gateways, RDS, ECS services, managed Redis or Kubernetes. Several
 | **2. Security (26%)** | | |
 | 2.1 Authentication and authorisation | 0, 4, 5, 7 | Cognito, federation |
 | 2.2 Encryption and sensitive data | 2, 5 | Certificates, client-side encryption, key rotation |
-| 2.3 Risks of AI services | None. KnowledgeFlow calls no model. | Guardrails, prompt injection, private access to models, safe logging. Study it with Sylla in mind. |
+| 2.3 Risks of AI services | None. EventFlow AI calls no model. | Guardrails, prompt injection, private access to models, safe logging. Study it with Sylla in mind. |
 | **3. Testing and Deployment (22%)** | | |
 | 3.1 Application artifacts | 4, 5 | ECR, AppConfig |
 | 3.2 Testing in AWS | 5, 8 | [AWS SAM](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/what-is-sam.html), mock integrations |

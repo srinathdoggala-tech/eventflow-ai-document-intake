@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-METRIC_NAMESPACE = "KnowledgeFlow"
+METRIC_NAMESPACE = "EventFlowAI"
 
 correlation_id: ContextVar[str | None] = ContextVar("correlation_id", default=None)
 

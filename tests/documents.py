@@ -3,6 +3,7 @@
 import io
 
 from pypdf import PdfReader, PdfWriter
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 
@@ -56,6 +57,24 @@ def realistic_pdf(sections: list[tuple[str, list[str]]]) -> bytes:
             if line:
                 canvas.drawString(64, y, line)
                 y -= 20
+        canvas.showPage()
+    canvas.save()
+    return buffer.getvalue()
+
+
+def scanned_image_pdf(pages: int = 2) -> bytes:
+    """Build an image-only PDF simulating scanned pages (no embedded text layer)."""
+    from PIL import Image  # noqa: PLC0415
+
+    image = Image.new("L", (240, 320), color=245)
+    for x in range(20, 220):
+        image.putpixel((x, 60), 30)
+        image.putpixel((x, 90), 40)
+    buffer = io.BytesIO()
+    canvas = Canvas(buffer)
+    reader = ImageReader(image)
+    for _ in range(pages):
+        canvas.drawImage(reader, 72, 420, width=240, height=320)
         canvas.showPage()
     canvas.save()
     return buffer.getvalue()

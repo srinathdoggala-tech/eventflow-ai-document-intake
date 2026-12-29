@@ -79,3 +79,18 @@ def test_child_receives_no_credentials_or_settings(monkeypatch: pytest.MonkeyPat
 def test_parser_warnings_are_not_forwarded(capfd: pytest.CaptureFixture[str]) -> None:
     assert run("noise") == ["ok"]
     assert "quoted document text" not in "".join(capfd.readouterr())
+
+
+def test_child_runs_in_empty_isolated_working_directory() -> None:
+    import os  # noqa: PLC0415
+
+    result = run("cwd")
+    assert result[0] != os.getcwd()
+    assert len(result) == 1, "isolated working directory must start empty"
+
+
+def test_parent_bounds_oversized_parser_output() -> None:
+    small_limits = replace(LIMITS, max_chars=1_000)
+    with pytest.raises(DocumentError) as caught:
+        run("big_json", small_limits)
+    assert (caught.value.code, caught.value.retryable) == (FailureCode.LIMIT_EXCEEDED, False)

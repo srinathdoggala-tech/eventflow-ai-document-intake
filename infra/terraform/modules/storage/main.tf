@@ -32,15 +32,31 @@ variable "results_noncurrent_expiration_days" {
   default     = 30
 }
 
+variable "documents_retention_days" {
+  description = "Optional current-object retention for uploads/ in days. Null disables expiration."
+  type        = number
+  default     = null
+}
+
+variable "results_retention_days" {
+  description = "Optional current-object retention for results/ in days. Null disables expiration."
+  type        = number
+  default     = null
+}
+
 locals {
   buckets = {
     documents = {
       name                       = var.documents_bucket_name
       noncurrent_expiration_days = var.documents_noncurrent_expiration_days
+      retention_days             = var.documents_retention_days
+      retention_prefix           = "uploads/"
     }
     results = {
       name                       = var.results_bucket_name
       noncurrent_expiration_days = var.results_noncurrent_expiration_days
+      retention_days             = var.results_retention_days
+      retention_prefix           = "results/"
     }
   }
 }
@@ -129,6 +145,22 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
 
     expiration {
       expired_object_delete_marker = true
+    }
+  }
+
+  dynamic "rule" {
+    for_each = each.value.retention_days != null ? [each.value.retention_days] : []
+    content {
+      id     = "expire-current-objects"
+      status = "Enabled"
+
+      filter {
+        prefix = each.value.retention_prefix
+      }
+
+      expiration {
+        days = rule.value
+      }
     }
   }
 

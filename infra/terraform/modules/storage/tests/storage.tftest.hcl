@@ -45,4 +45,45 @@ run "buckets_are_private_versioned_and_encrypted" {
     ])
     error_message = "Both S3 buckets must enable server-side encryption."
   }
+
+  assert {
+    condition = alltrue([
+      for lc in aws_s3_bucket_lifecycle_configuration.this :
+      !contains([for r in lc.rule : r.id], "expire-current-objects")
+    ])
+    error_message = "Current-object expiration must stay disabled when retention_days is null."
+  }
+}
+
+run "optional_retention_rules_are_prefix_scoped" {
+  command = plan
+
+  variables {
+    documents_retention_days = 30
+    results_retention_days   = 90
+  }
+
+  assert {
+    condition = contains(
+      [for r in aws_s3_bucket_lifecycle_configuration.this["documents"].rule : r.id],
+      "expire-current-objects",
+    )
+    error_message = "Documents bucket must configure expiration when documents_retention_days is set."
+  }
+
+  assert {
+    condition = one([
+      for r in aws_s3_bucket_lifecycle_configuration.this["documents"].rule :
+      r.filter[0].prefix if r.id == "expire-current-objects"
+    ]) == "uploads/"
+    error_message = "Documents retention rule must be scoped to uploads/."
+  }
+
+  assert {
+    condition = one([
+      for r in aws_s3_bucket_lifecycle_configuration.this["results"].rule :
+      r.expiration[0].days if r.id == "expire-current-objects"
+    ]) == 90
+    error_message = "Results retention rule must expire current objects after results_retention_days."
+  }
 }

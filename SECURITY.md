@@ -1,6 +1,6 @@
 # Security
 
-KnowledgeFlow treats every uploaded document as hostile and every extracted text as confidential.
+EventFlow AI treats every uploaded document as hostile and every extracted text as confidential.
 
 Please report vulnerabilities through [GitHub's private vulnerability reporting](https://github.com/srinathdoggala-tech/eventflow-ai-document-intake/security/advisories/new), not in a public issue.
 
@@ -40,7 +40,7 @@ Please report vulnerabilities through [GitHub's private vulnerability reporting]
 - **`/health/ready` needs no key and calls three services.** Do not expose it publicly on AWS.
 - **A presigned link works for anyone who has it** until it expires. Links must be treated as secrets.
 - **Extra uploads exist for a short time.** S3 cannot limit how often a form is used within its 15 minutes, so extra versions take up storage until the worker handles their events. If the worker is down or a removal keeps failing, they stay longer. `ExtraUploadsRemoved` shows such use, and a lifecycle rule should be the second line of defence on AWS (Phase 3).
-- **Documents have no maximum age.** Sources and results stay until the client deletes the job. The daily quota limits growth (by default 1000 documents of at most 25 MiB per client), but does not cap the total. Retention is a decision for Phase 3.
+- **Documents have no maximum age by default.** Sources and results stay until the client deletes the job. Optional prefix-scoped S3 lifecycle expiration is available via Terraform `documents_retention_days` and `results_retention_days` (default `null`). The daily quota limits growth (by default 1000 documents of at most 25 MiB per client), but does not cap total storage unless retention is enabled.
 - **Deletion does not reach copies** that a consumer has already downloaded or embedded.
 
 ## Accepted dependency findings

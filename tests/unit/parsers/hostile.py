@@ -35,6 +35,11 @@ def main(behaviour: str, limits: dict[str, int]) -> None:
         case "noise":
             print("quoted document text", file=sys.stderr)
             print(json.dumps({"pages": ["ok"]}))
+        case "cwd":
+            print(json.dumps({"pages": [os.getcwd(), *sorted(os.listdir("."))]}))
+        case "big_json":
+            size = limits["max_chars"] * 4 + 3 * 1024 * 1024
+            sys.stdout.buffer.write(json.dumps({"pages": ["x" * size]}).encode())
 
 
 if __name__ == "__main__":

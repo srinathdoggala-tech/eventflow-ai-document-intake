@@ -12,7 +12,7 @@ TablePro can browse the jobs table in DynamoDB Local. These steps follow the Tab
 
 | Field | Value |
 | --- | --- |
-| Name | `KnowledgeFlow local` |
+| Name | `EventFlow AI local` |
 | Auth Method | **DynamoDB Local (no credentials)** |
 | AWS Region | `ap-southeast-2` |
 | Custom Endpoint | Leave empty. If you changed `KF_PORT_DYNAMODB`, enter `http://localhost:<port>`. |

@@ -38,7 +38,7 @@ class TestMetrics:
         for entry in entries:
             assert isinstance(entry["_aws"]["Timestamp"], int)
             for directive in entry["_aws"]["CloudWatchMetrics"]:
-                assert directive["Namespace"] == "KnowledgeFlow"
+                assert directive["Namespace"] == "EventFlowAI"
                 for metric in directive["Metrics"]:
                     assert isinstance(entry[metric["Name"]], int | float)
                 for dimensions in directive["Dimensions"]:

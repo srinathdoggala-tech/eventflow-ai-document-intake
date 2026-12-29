@@ -8,7 +8,7 @@ The callers are a few known services, not people. They need identification, sepa
 
 ## Decision
 
-- **The client is the tenant.** Its identifier is part of every database key. KnowledgeFlow does not know the end users of a client. Deciding which student may see which document is the consumer's task.
+- **The client is the tenant.** Its identifier is part of every database key. EventFlow AI does not know the end users of a client. Deciding which student may see which document is the consumer's task.
 - **Several keys per client**, each with scopes (`jobs:read`, `jobs:write`, `jobs:delete`) and an optional expiry. Rotation is: add the new key, switch the client, remove the old key.
 - **Only hashes are configured.** `make api-key` creates a key and prints it once.
 - **Fixed-window counters in DynamoDB**: requests per minute and new documents per day. One conditional write per request, shared by all instances, removed by TTL.

@@ -1,6 +1,6 @@
 # Learning guide
 
-How KnowledgeFlow works, why it is built this way, and exercises to check real understanding. Each topic points to the code.
+How EventFlow AI works, why it is built this way, and exercises to check real understanding. Each topic points to the code.
 
 ## 1. HTTP API and cloud services
 

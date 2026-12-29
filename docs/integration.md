@@ -50,4 +50,4 @@ Extracted text is untrusted. A document can contain instructions aimed at a lang
 
 A real connection needs explicit approval, a dedicated client identity, and stronger service-to-service authentication than a static key.
 
-KnowledgeFlow separates clients, not the users of a client. The consumer must store which user owns which `job_id`, and check it on every request.
+EventFlow AI separates clients, not the users of a client. The consumer must store which user owns which `job_id`, and check it on every request.

@@ -127,7 +127,7 @@ Record results honestly in [`DEVELOPMENT_STATUS.md`](../../DEVELOPMENT_STATUS.md
 2. **Readiness hidden (public):** `curl -i "$(terraform output -raw api_endpoint)/health/ready"` returns `404`.
 3. **Auth enforced:** `curl -i "$(terraform output -raw api_endpoint)/v1/jobs"` returns `401`.
 4. **End-to-end document intake:** Run `examples/sylla_ingestion.py` with `KNOWLEDGEFLOW_URL="$(terraform output -raw api_endpoint)"` and `KNOWLEDGEFLOW_API_KEY="<raw-key>"` using synthetic documents. Confirm `COMPLETED`, valid `result.v1.json`, and matching `processing.correlation_id`.
-5. **CloudWatch EMF metrics:** Open the CloudWatch console → Metrics → `KnowledgeFlow` namespace (`Service=api`, `Service=worker`) and verify `Requests`, `JobsCompleted`, `ProcessingMs`, and `QueueWaitMs` appear (requires `log_format = "Text"`).
+5. **CloudWatch EMF metrics:** Open the CloudWatch console → Metrics → `EventFlowAI` namespace (`Service=api`, `Service=worker`) and verify `Requests`, `JobsCompleted`, `ProcessingMs`, and `QueueWaitMs` appear (requires `log_format = "Text"`).
 6. **Dashboard & alarms:** Confirm `terraform output -raw dashboard_name` displays API, Lambda, SQS, DLQ, DynamoDB, and EMF widgets.
 7. **S3 private access check:** Verify direct unauthenticated `GET` to uploaded source and result URLs (without query string) returns `403`.
 8. **IAM & conflict verification:** Trigger a duplicate/invalid upload, confirm `worker` emits `InvalidMessages` and the message lands in the DLQ after `max_receive_count` deliveries, and test `knowledgeflow.ops.dead_letters` replay.

@@ -184,11 +184,11 @@ resource "aws_cloudwatch_metric_alarm" "apigw_5xx" {
   }
 }
 
-# Custom CloudWatch EMF metric emitted by observability.py (Namespace: KnowledgeFlow).
+# Custom CloudWatch EMF metric emitted by observability.py (Namespace: EventFlowAI).
 resource "aws_cloudwatch_metric_alarm" "jobs_failed_emf" {
   alarm_name          = "${var.name_prefix}-jobs-failed-spike"
   alarm_description   = "Worker emitted elevated JobsFailed EMF metrics."
-  namespace           = "KnowledgeFlow"
+  namespace           = "EventFlowAI"
   metric_name         = "JobsFailed"
   statistic           = "Sum"
   period              = 300
@@ -295,7 +295,7 @@ resource "aws_cloudwatch_dashboard" "main" {
           stat   = "Sum"
           period = 300
           metrics = [
-            ["KnowledgeFlow", "JobsCompleted", "Service", "worker"],
+            ["EventFlowAI", "JobsCompleted", "Service", "worker"],
             [".", "JobsFailed", ".", "."],
             [".", "TransientErrors", ".", "."],
             [".", "ResultsDiscarded", ".", "."],

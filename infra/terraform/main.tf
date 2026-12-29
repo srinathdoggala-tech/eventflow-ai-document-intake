@@ -44,6 +44,8 @@ module "storage" {
   force_destroy                        = var.s3_force_destroy
   documents_noncurrent_expiration_days = var.documents_noncurrent_expiration_days
   results_noncurrent_expiration_days   = var.results_noncurrent_expiration_days
+  documents_retention_days             = var.documents_retention_days
+  results_retention_days               = var.results_retention_days
 }
 
 # Pass deterministic bucket ARN to break any dependency cycle with aws_s3_bucket_notification.

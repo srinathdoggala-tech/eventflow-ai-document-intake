@@ -119,6 +119,28 @@ variable "results_noncurrent_expiration_days" {
   }
 }
 
+variable "documents_retention_days" {
+  description = "Optional current-object retention for uploads/ in days. Null keeps source documents until explicitly deleted."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.documents_retention_days == null || try(var.documents_retention_days >= 1, false)
+    error_message = "documents_retention_days must be null or at least 1."
+  }
+}
+
+variable "results_retention_days" {
+  description = "Optional current-object retention for results/ in days. Null keeps processed results until explicitly deleted."
+  type        = number
+  default     = null
+
+  validation {
+    condition     = var.results_retention_days == null || try(var.results_retention_days >= 1, false)
+    error_message = "results_retention_days must be null or at least 1."
+  }
+}
+
 variable "log_level" {
   description = "Application log level (must stay INFO or lower for CloudWatch EMF metrics)."
   type        = string

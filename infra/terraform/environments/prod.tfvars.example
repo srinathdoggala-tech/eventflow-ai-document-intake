@@ -26,6 +26,10 @@ enable_pitr         = true
 deletion_protection = false
 s3_force_destroy    = false
 
+# Optional current-object retention (days). Null retains objects until explicitly deleted.
+documents_retention_days = null
+results_retention_days   = null
+
 # Optional email for CloudWatch alarm notifications (requires manual subscription confirmation).
 alarm_email = null
 

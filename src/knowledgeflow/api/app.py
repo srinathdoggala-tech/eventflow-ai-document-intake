@@ -63,7 +63,7 @@ def create_app(
     authenticator = ApiKeyAuthenticator(settings.api_keys)
     local = settings.environment is Environment.LOCAL
     app = FastAPI(
-        title="KnowledgeFlow API",
+        title="EventFlow AI API",
         version=__version__,
         openapi_url="/openapi.json" if local else None,  # Also switches the /docs page off.
     )

@@ -56,6 +56,7 @@ def parse_pdf(data: bytes, *, max_pages: int, max_chars: int) -> list[str]:
 
 def _restrict_process(limits: dict[str, Any]) -> None:
     if sys.platform != "win32":
+        os.umask(0o077)
 
         def limit(kind: int, value: int) -> None:
             # macOS refuses some limits, notably on address space. Linux applies all of them.

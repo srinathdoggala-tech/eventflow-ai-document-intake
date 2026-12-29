@@ -68,7 +68,7 @@ def main() -> None:
         str(OUTPUT / "lecture-queues.pdf"),
         pagesize=A4,
         title="Queues, delivery and leases",
-        author="KnowledgeFlow sample",
+        author="EventFlow AI sample",
         invariant=1,
     ).build(story)
     (OUTPUT / "study-notes.txt").write_text(NOTES, encoding="utf-8")

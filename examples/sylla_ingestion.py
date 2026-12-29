@@ -1,6 +1,6 @@
-"""How a downstream application such as Sylla would use KnowledgeFlow.
+"""How a downstream application such as Sylla would use EventFlow AI.
 
-Standalone: it uses only the public HTTP API and synthetic documents. KnowledgeFlow's part ends
+Standalone: it uses only the public HTTP API and synthetic documents. EventFlow AI's part ends
 where the chunks are handed over. Embeddings, retrieval and answers belong to the consumer.
 
     make up && make demo

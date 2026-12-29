@@ -4,7 +4,7 @@
 
 ## Context
 
-Embedding models count tokens, and each model counts differently. KnowledgeFlow does not know which model a consumer uses.
+Embedding models count tokens, and each model counts differently. EventFlow AI does not know which model a consumer uses.
 
 ## Decision
 

@@ -2,7 +2,7 @@
 
 KnowledgeFlow treats every uploaded document as hostile and every extracted text as confidential.
 
-Please report vulnerabilities through [GitHub's private vulnerability reporting](https://github.com/leoalavi/KnowledgeFlow/security/advisories/new), not in a public issue.
+Please report vulnerabilities through [GitHub's private vulnerability reporting](https://github.com/srinathdoggala-tech/eventflow-ai-document-intake/security/advisories/new), not in a public issue.
 
 ## Threat model
 

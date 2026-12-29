@@ -1,173 +1,252 @@
 <div align="center">
 
-<!-- Typing animation -->
+<img src="docs/images/hero-banner.jpg" alt="EventFlow AI — Event-Driven AI Document Intake Microservice" width="100%" />
 
-[![Animated summary of KnowledgeFlow](https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=20&duration=2800&pause=700&color=0EA5E9&center=true&vCenter=true&width=860&lines=Cloud-Native+Document+Processing+Platform;PDF+and+Text+%E2%86%92+Traceable+Chunks+for+AI;Python+%C2%B7+FastAPI+%C2%B7+S3+%C2%B7+SQS+%C2%B7+DynamoDB+APIs;Tested+Locally+%C2%B7+AWS+Deployment+Planned+for+2027)](https://readme-typing-svg.demolab.com)
+<br />
 
-<!-- Badges -->
+# EventFlow AI
 
-[![CI](https://github.com/leoalavi/KnowledgeFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/leoalavi/KnowledgeFlow/actions/workflows/ci.yml)
+**Event-driven AI document intake microservice with FastAPI, asynchronous processing, distributed correlation & structured telemetry, Docker Compose, AWS Terraform roadmap, and automated testing.**
 
-![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)
-![Python 3.14](https://img.shields.io/badge/Python_3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)
+<br />
+
+[![CI](https://github.com/srinathdoggala-tech/eventflow-ai-document-intake/actions/workflows/ci.yml/badge.svg)](https://github.com/srinathdoggala-tech/eventflow-ai-document-intake/actions/workflows/ci.yml)
+![Python 3.14](https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![Pydantic](https://img.shields.io/badge/Pydantic-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![177 Tests](https://img.shields.io/badge/177_Tests-6E9F18?style=for-the-badge&logo=pytest&logoColor=white)
-![AWS Planned 2027](https://img.shields.io/badge/AWS_Planned_2027-0ea5e9?style=for-the-badge)
+![Pydantic v2](https://img.shields.io/badge/Pydantic-v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Docker_Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![AWS S3 · SQS · DynamoDB](https://img.shields.io/badge/AWS_APIs-S3_%C2%B7_SQS_%C2%B7_DynamoDB-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)
+![pytest 177 tests](https://img.shields.io/badge/Tests-177_Passing-6E9F18?style=for-the-badge&logo=pytest&logoColor=white)
+![mypy strict](https://img.shields.io/badge/mypy-strict-2A6DB2?style=for-the-badge)
+![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)
+
+<br />
+
+[Architecture](#-architecture) · [Pipeline](#-document-to-chunk-pipeline) · [Quick Start](#-quick-start) · [API Reference](#-api-reference) · [Benchmarks](#-testing-verification--benchmarks) · [Security](#-security--reliability) · [Roadmap](#-roadmap)
 
 </div>
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+---
 
-<br/>
+## Overview
 
-# KnowledgeFlow – Cloud-Native Document Processing Platform
+Every RAG pipeline and AI document assistant needs the same hardened foundation before a single embedding is computed: accept untrusted uploads without choking the API server, verify file contents, isolate hostile PDF parsers, extract normalized text with page provenance, handle retries and crashed workers gracefully, and expose a versioned output contract.
 
-> **KnowledgeFlow turns uploaded documents into clean, traceable text chunks that AI applications can use.**
+**EventFlow AI** isolates all of that work behind a focused, asynchronous HTTP + queue microservice. Clients create a job, upload files **directly to object storage** via a constrained presigned POST policy, and retrieve clean, deterministic, page-traceable JSON chunks (`result.v1.json`) once processing completes.
 
-It is an asynchronous, event-driven service. Today it runs completely on a laptop, with local emulators of the AWS services it is designed for.
+> **No chatbot. No embeddings. No vector database.** By design, EventFlow AI owns ingestion and provenance so any downstream AI consumer can plug into a clean, versioned contract.
 
-> **Status: Phases 1 and 2 are complete and tested locally. AWS deployment (Phase 3) is planned for 2027. It is not deployed to AWS and not connected to Sylla.**
+### Separation of Responsibilities
 
-| Part | State |
+| EventFlow AI (This Service) | Downstream AI Consumer (e.g., RAG / Assistant) |
 | --- | --- |
-| API, worker, PDF and text processing, retries, access control | **Implemented**, tested locally and in CI |
-| Database, storage and queue | **Implemented** against local emulators, never run against real AWS |
-| Lambda entry points | **Implemented**, run only locally in the AWS Lambda Python image |
-| Terraform, IAM, API Gateway, CloudWatch, deployment | **Planned**, see the [roadmap](AWS_LEARNING_ROADMAP.md) |
-| Connection to Sylla | **Planned**. There is a standalone [example client](examples/sylla_ingestion.py) with synthetic documents. |
+| Job intake, idempotency, rate limits & client isolation | Embeddings, vector storage & semantic retrieval |
+| Direct presigned uploads & magic-byte validation | Prompt construction & untrusted-content framing |
+| Isolated PDF/TXT extraction & Unicode normalization | Citations rendered in end-user conversations |
+| Deterministic chunking with page offsets & SHA-256 IDs | Agent workflows, summarization & chat UX |
+| Fencing leases, retries, dead-letter replay & deletion | Per-user authorization inside the consumer app |
 
-[DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) lists the test results and everything that is not verified.
+### Implementation Status
 
-**[Architecture](ARCHITECTURE.md)** · **[Development status](DEVELOPMENT_STATUS.md)** · **[AWS roadmap](AWS_LEARNING_ROADMAP.md)** · **[Security](SECURITY.md)** · **[Contributing](CONTRIBUTING.md)**
+Transparency matters more than buzzwords. Here is exactly what is built, tested locally, and planned:
 
-<br/>
+| Component | Status | Notes |
+| --- | --- | --- |
+| FastAPI API, async worker, PDF/TXT parsing, chunking, retries, leases, RBAC scopes | **Implemented** | Verified locally and in GitHub Actions CI |
+| Storage, database & queue (`S3`, `DynamoDB`, `SQS` APIs) | **Implemented (Local Emulation)** | Persistent Docker Compose stack (`RustFS`, `DynamoDB Local`, `ElasticMQ`) — not yet run on live AWS |
+| Distributed correlation & observability | **Implemented** | `X-Correlation-ID` propagated API → Job → Worker → Logs + CloudWatch EMF JSON logs; OpenTelemetry collector intentionally deferred ([ADR 0009](docs/adr/0009-metrics-in-logs.md)) |
+| AWS Lambda handlers (`aws/api.py`, `aws/worker.py`) | **Implemented** | Verified locally in the AWS Lambda Python 3.14 image with `Mangum` and partial batch responses |
+| AWS Terraform, IAM, API Gateway, CloudWatch & live deployment | **Planned (Phase 3)** | Step-by-step plan in [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md); no `.tf` manifests committed yet |
+| Consumer integration | **Example Client** | Standalone runnable script in [examples/sylla_ingestion.py](examples/sylla_ingestion.py) using synthetic fixtures |
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the full audit trail and everything not yet verified against real AWS.
 
-<br/>
+---
 
-## 🎯 The Problem
+## Key Engineering Highlights
 
-Every application that answers questions from documents needs the same unglamorous groundwork: accept files safely, extract text, split it sensibly, remember which page each piece came from, and cope with broken files and crashed workers. Built inside the application, that work slows down requests and is hard to reuse.
-
-KnowledgeFlow does this work behind a small API. A client creates a job, uploads the file directly to object storage, and later collects a versioned JSON document.
-
-### Relationship to Sylla and Syllabus Sync
-
-[Syllabus Sync](https://github.com/leoalavi/syllabus-sync) is an educational platform, and Sylla is its AI study assistant. Sylla is the first intended consumer, but it is **not connected yet**.
-
-| KnowledgeFlow | The consumer (for example Sylla) |
+| Capability | How It Works |
 | --- | --- |
-| Ingestion, validation, extraction, chunking | Embeddings, vector search, retrieval |
-| Page numbers, offsets, checksums | Citations shown to users |
-| Job status, retries, deletion | Conversations, agents, study workflows |
+| **Zero-Proxy Direct Uploads** | Files never flow through FastAPI (request bodies capped at 16 KiB). Clients receive a 15-minute presigned POST policy pinned to one object key, content type, and exact byte count. |
+| **At-Least-Once Idempotency** | Duplicate SQS deliveries and retried client requests (`Idempotency-Key`) are safe via conditional DynamoDB writes and deterministic object keys. No false "exactly-once" claims. |
+| **Fenced Worker Leases** | Workers acquire a time-limited lease token (`parser timeout 120s < lease 180s < visibility 240s`). Conditional publish checks prevent a stalled worker from overwriting newer attempts. |
+| **Isolated PDF Parsing** | Every PDF is parsed in a child subprocess with hard limits on wall time, address space (Linux), and output size—and **zero** cloud credentials or app settings passed down ([ADR 0007](docs/adr/0007-isolated-pdf-parsing.md)). |
+| **Single-Table Multi-Tenancy** | DynamoDB keys prefix every record with `CLIENT#<id>` (`JOB#<uuidv7>`, `IDEMPOTENCY#<sha256>`, `RATE#<name>#<window>`). Cross-tenant lookups return `404`, never `403`. |
+| **Hardened API Contracts** | RFC 9457 `application/problem+json` errors, `Retry-After` on `429`/`503`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and SHA-256 hashed API keys with scopes and expiry. |
+| **Zero-PII Telemetry** | Structured JSON logs carry correlation IDs, codes, sizes, and timings using CloudWatch Embedded Metric Format (EMF). Filenames, document text, presigned URLs, and exception messages are never logged. |
+| **Clean Hexagonal Architecture** | `services/` and `processing/` never import `boto3`. Core failure semantics are tested deterministically with in-memory fakes and identically across local poller and Lambda handlers. |
 
-KnowledgeFlow has no chatbot, no embeddings and no vector database, by design.
+---
 
-<br/>
+## Architecture
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+<img src="docs/images/architecture-overview.jpg" alt="EventFlow AI Asynchronous Intake Architecture Diagram" width="100%" />
 
-<br/>
+<br />
 
-## 🏗️ Architecture
+Files bypass the API completely. Locally, Docker Compose wires **DynamoDB Local**, **RustFS** (S3-compatible object storage), **ElasticMQ** (SQS-compatible queue), and a lightweight webhook-to-queue **event bridge** (`knowledgeflow.local.event_bridge`). On AWS, native S3 event notifications, Lambda, API Gateway, and Terraform replace only the outer infrastructure layer.
+
+| Concern | Local (Docker Compose) | AWS Target (Phase 3 Planned) |
+| --- | --- | --- |
+| HTTP API | `uvicorn` | `aws/api.py` (`Mangum`) behind API Gateway |
+| Async Worker | `local/poller.py` | `aws/worker.py` via SQS event source mapping |
+| Storage → Queue | `local/event_bridge.py` | Native S3 `ObjectCreated` notification |
+| Provisioning | `local/provision.py` | Terraform |
+| Environment Guard | `KF_ENVIRONMENT=local` (emulator URLs required) | `KF_ENVIRONMENT=aws` (emulator URLs forbidden) |
+
+<details>
+<summary><strong>Deep Dive: Sequence Diagram &amp; Job State Machine (Mermaid)</strong></summary>
+
+<br />
+
+#### End-to-End Processing Flow
 
 ```mermaid
-flowchart LR
-    C[Client] -->|1 create job| API[API<br/>FastAPI]
-    API -->|conditional writes| DB[(DynamoDB<br/>jobs)]
-    API -.->|2 presigned POST form| C
-    C -->|3 upload file| S3D[(S3<br/>documents)]
-    S3D -->|4 ObjectCreated event| Q[[SQS queue]]
-    Q --> W[Worker<br/>PDF parser in a<br/>restricted process]
-    W -->|lease and state| DB
-    W -->|5 read one version| S3D
-    W -->|6 result JSON| S3R[(S3<br/>results)]
-    Q -.->|repeated failure| DLQ[[Dead-letter queue]]
-    C -->|7 status, download link| API
+sequenceDiagram
+    participant C as Client
+    participant A as FastAPI API
+    participant D as DynamoDB
+    participant S as S3 (Documents / Results)
+    participant Q as SQS Queue
+    participant W as Worker (Subprocess)
+
+    C->>A: POST /v1/jobs (filename, content_type, exact size)
+    A->>D: TransactWrite: PENDING_UPLOAD (+ idempotency record)
+    A-->>C: 201 job + presigned POST form
+    C->>S: Multipart POST directly to documents bucket
+    S->>Q: ObjectCreated (key, versionId)
+    Q->>W: Deliver message
+    W->>D: Conditional claim: PROCESSING + lease token + versionId
+    W->>S: HEAD size check, GET exact object version
+    W->>W: Parse in isolated child process, normalize & chunk
+    W->>S: PUT results/{client}/{job}/{attempt}/result.json
+    W->>D: Conditional COMPLETE (lease token must match)
+    W->>Q: Delete message
+    C->>A: GET /v1/jobs/{id}/result
+    A-->>C: Short-lived presigned download URL
 ```
 
-The diagram uses the names of the AWS services. Locally, DynamoDB Local, RustFS and ElasticMQ take their place, and a small bridge forwards the storage events to the queue.
+#### Conditional Job State Machine
 
-Files never pass through the API. [ARCHITECTURE.md](ARCHITECTURE.md) covers the state machine, failure handling and data model.
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_UPLOAD
+    PENDING_UPLOAD --> PROCESSING: worker claims
+    QUEUED --> PROCESSING: worker claims
+    PROCESSING --> PROCESSING: lease expired, new worker
+    PROCESSING --> COMPLETED
+    PROCESSING --> QUEUED: temporary error (backoff + jitter)
+    PROCESSING --> FAILED: permanent error or max deliveries
+    FAILED --> QUEUED: client retry
+    PROCESSING --> QUEUED: client retries expired lease
+    QUEUED --> QUEUED: client retries lost message
+    COMPLETED --> DELETED
+    FAILED --> DELETED
+    QUEUED --> DELETED
+    PENDING_UPLOAD --> DELETED
+    PROCESSING --> DELETED
+```
 
-<br/>
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the single-table schema, failure matrix, AWS limits, and emulator caveats.
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+</details>
 
-<br/>
+---
 
-## Technology Stack
+## Document-to-Chunk Pipeline
 
-| Choice | Reason |
-| --- | --- |
-| Python 3.14, FastAPI, Pydantic | Typed contracts, and OpenAPI generated from the code |
-| S3, SQS and DynamoDB APIs | On AWS (planned): no servers to run, pay per use, and a natural fit for events |
-| pypdf | Pure Python, so it is easy to package for Lambda |
-| DynamoDB Local, RustFS, ElasticMQ | Free, persistent local emulation without an account ([ADR 0006](docs/adr/0006-persistent-local-emulators.md)) |
-| uv, Ruff, mypy (strict), pytest | Locked dependencies and fast feedback |
+<img src="docs/images/document-pipeline.jpg" alt="EventFlow AI Document-to-Chunk Pipeline" width="100%" />
 
-Significant decisions are recorded in [docs/adr](docs/adr).
+<br />
 
-<br/>
+1. **Upload** — Client uploads PDF or UTF-8 plain text directly to S3 using the size-locked presigned POST form. Subsequent uploads with the same form are pruned automatically; the first claimed version remains immutable.
+2. **Isolate & Parse** — The worker validates content bytes (never trusting declared MIME headers) and parses PDFs inside a resource-capped subprocess using `pypdf`. Scanned PDFs, encrypted PDFs, malformed files, and parser bombs fail fast with explicit error codes.
+3. **Normalize** — Extracted text is normalized with Unicode code-point offsets and page-span mappings so every chunk retains exact source citations.
+4. **Chunk & Deliver** — Character-based overlapping chunking (`max_chars`: 100–20,000, default `1200`; `overlap_chars`: default `150`, [ADR 0005](docs/adr/0005-character-based-chunking.md)) produces deterministic `chunk_id` and `sha256` digests written as `result.v1.json`.
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+<details>
+<summary><strong>Example <code>result.v1.json</code> Output Structure</strong></summary>
 
-<br/>
+```json
+{
+  "schema_version": "1.0",
+  "document": {
+    "document_id": "01950f4c-8d2e-7a10-b2a1-9c4f1d2e3a4b",
+    "filename": "lecture-queues.pdf",
+    "content_type": "application/pdf",
+    "size_bytes": 4218,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb924...",
+    "page_count": 3
+  },
+  "text": "Queues and back pressure ...",
+  "pages": [
+    { "page_number": 1, "char_start": 0, "char_end": 480 }
+  ],
+  "chunks": [
+    {
+      "chunk_id": "01950f4c-8d2e-7a10-b2a1-9c4f1d2e3a4b-00000",
+      "index": 0,
+      "text": "Queues and back pressure A queue separates the moment...",
+      "char_start": 0,
+      "char_end": 425,
+      "page_start": 1,
+      "page_end": 1,
+      "sha256": "9f86d081884c7d659a2feaa0c55ad015..."
+    }
+  ],
+  "processing": {
+    "job_id": "01950f4c-8d2e-7a10-b2a1-9c4f1d2e3a4b",
+    "attempt": 1,
+    "correlation_id": "req-7c2f1a8e-9b4d",
+    "processed_at": "2026-12-28T12:00:00Z",
+    "processor_version": "0.1.0",
+    "extractor": "pypdf",
+    "chunking": { "max_chars": 500, "overlap_chars": 80 }
+  }
+}
+```
 
-## 🔒 Reliability and Security
+Full JSON Schema: [docs/contracts/result.v1.schema.json](docs/contracts/result.v1.schema.json). Integration guide: [docs/integration.md](docs/integration.md).
 
-- The queue delivers at least once, so processing is idempotent. KnowledgeFlow does not claim exactly-once execution.
-- A worker holds a time-limited lease. Its token is checked when results are published, so a stalled worker cannot overwrite newer work.
-- Each PDF is parsed in a separate process with limits on time, memory and output, and without credentials ([ADR 0007](docs/adr/0007-isolated-pdf-parsing.md)).
-- Clients can only address their own jobs, because the client identifier is part of the database key.
-- Upload forms are short-lived and signed for one key, one content type and one exact size.
-- Logs contain identifiers, codes and timings, but no filenames or document text.
+</details>
 
-[SECURITY.md](SECURITY.md) contains the threat model and the known gaps.
+---
 
-<br/>
+## Tech Stack
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+| Layer | Technology | Why |
+| --- | --- | --- |
+| **Runtime & API** | Python 3.14, FastAPI, Pydantic v2, Uvicorn | Strongly typed contracts with OpenAPI generated from source |
+| **AWS Lambda Adapter** | Mangum *(optional `aws` extra)* | Reuses the exact FastAPI app behind API Gateway |
+| **Cloud SDK & Parsing** | `boto3`, `pypdf` | Pure-Python PDF extraction keeps Lambda packaging simple |
+| **Local Cloud Stack** | Docker Compose, `amazon/dynamodb-local:3.3.2`, `rustfs/rustfs:1.0.7`, `softwaremill/elasticmq:1.7.1` | Free, persistent local emulation with zero AWS account needed ([ADR 0006](docs/adr/0006-persistent-local-emulators.md)) |
+| **Container Hardening** | Read-only root FS, `tmpfs /tmp`, `cap_drop: [ALL]`, `no-new-privileges`, `1536m` worker limit | Defense-in-depth defaults built into `compose.yaml` |
+| **Quality & Security** | `uv`, `ruff`, `mypy` (strict), `pytest`, `pip-audit`, `pre-commit` | Locked builds, strict typing, vulnerability auditing, fast CI |
+| **Infrastructure (Planned)** | AWS Terraform, IAM, API Gateway, Lambda, CloudWatch | Tracked in [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md) |
 
-<br/>
-
-## API
-
-Authenticate with the `X-API-Key` header. A key belongs to one client and has scopes for reading, writing and deleting. Limits answer `429`, and temporary outages `503`, both with `Retry-After`.
-
-| Request | Purpose |
-| --- | --- |
-| `POST /v1/jobs` | Create a job and get an upload form. Supports `Idempotency-Key`. |
-| `POST /v1/jobs/{id}/upload-url` | Get a new upload form if the first one expired |
-| `GET /v1/jobs/{id}` | Job status |
-| `GET /v1/jobs?limit=&cursor=` | List jobs, newest first |
-| `GET /v1/jobs/{id}/result` | Short-lived download link for the result |
-| `POST /v1/jobs/{id}/retry` | Retry a failed or abandoned job |
-| `DELETE /v1/jobs/{id}` | Permanently delete the document and its results |
-| `GET /health/live`, `/health/ready` | Health checks |
-
-The published contracts are [openapi.json](docs/contracts/openapi.json) and [result.v1.schema.json](docs/contracts/result.v1.schema.json). [Integrating a consumer](docs/integration.md) explains how to use them.
-
-<br/>
-
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
-
-<br/>
+---
 
 ## Quick Start
 
-You need [OrbStack](docs/operations/orbstack.md) (or another Docker-compatible runtime), [uv](https://docs.astral.sh/uv/) and `make`. You do not need an AWS account.
+### Prerequisites
+
+- **Docker** / **OrbStack** (see [docs/operations/orbstack.md](docs/operations/orbstack.md))
+- **[uv](https://docs.astral.sh/uv/)** (manages Python 3.14 and locked dependencies)
+- **`make`** (on Windows, use Git Bash, WSL, or run the underlying `uv` / `docker compose` commands from the [Makefile](Makefile))
+- **No AWS account required.**
+
+### Boot & Run the Demo
 
 ```bash
-make setup
-make up
-make demo
+git clone https://github.com/srinathdoggala-tech/eventflow-ai-document-intake.git
+cd eventflow-ai-document-intake
+
+make setup   # Install locked deps, copy .env.example -> .env, install pre-commit hooks
+make up      # Build & start DynamoDB Local, RustFS, ElasticMQ, Event Bridge, API & Worker
+make demo    # Submit synthetic PDF + TXT through the public API and print extracted chunks
 ```
 
-`make demo` submits two synthetic documents through the public API and prints the chunks:
+Expected demo output:
 
 ```text
 lecture-queues.pdf: 3 chunks
@@ -179,110 +258,182 @@ study-notes.txt: 1 chunks
   study-notes.txt               476 chars  Study notes: reading a system diagram Start with t...
 ```
 
-Interactive API documentation is at <http://localhost:8080/docs>. The local demo key is `local-dev-key-alpha`. `make metrics` summarises what happened. `make down` stops the containers and keeps the data. Only `make reset` deletes it.
+### Helpful Local Endpoints & Commands
 
-<br/>
+| Resource / Command | Purpose |
+| --- | --- |
+| `http://localhost:8080/docs` | Interactive Swagger UI *(enabled in `local` mode only)* |
+| `local-dev-key-alpha` | Demo API key for `client-alpha` (`client-beta` key hash also in `.env.example`) |
+| `make metrics` | Summarize structured EMF metrics and queue depths from container logs |
+| `make dead-letters` / `make replay` | Inspect and safely replay jobs from the dead-letter queue |
+| `make api-key CLIENT=my-app` | Generate a new random API key and its SHA-256 config entry |
+| `make logs` | Tail structured JSON logs from `api` and `worker` |
+| `make down` | Stop containers while **preserving** local volumes & data |
+| `make reset` | Stop containers and **delete** all local volumes & data |
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+---
 
-<br/>
+## API Reference
 
-## Tests
+Authenticate protected routes with the `X-API-Key` header. Optionally pass `X-Correlation-ID` (`[A-Za-z0-9._-]{8,64}`) to trace requests end to end; invalid or missing values are replaced with a UUID.
+
+| Method & Path | Scope | Status | Purpose |
+| --- | --- | --- | --- |
+| `POST /v1/jobs` | `jobs:write` | `201` / `200` | Create a job & receive a presigned POST upload form. Supports `Idempotency-Key` (`200` on replay). |
+| `POST /v1/jobs/{job_id}/upload-url` | `jobs:write` | `200` | Issue a fresh presigned POST form if the first expired before upload |
+| `GET /v1/jobs` | `jobs:read` | `200` | Paginated job list (`limit` 1–100, `cursor`), newest first via UUIDv7 |
+| `GET /v1/jobs/{job_id}` | `jobs:read` | `200` | Retrieve current job status, attempt count, and failure details |
+| `GET /v1/jobs/{job_id}/result` | `jobs:read` | `200` | Retrieve a short-lived presigned download URL for `result.v1.json` |
+| `POST /v1/jobs/{job_id}/retry` | `jobs:write` | `202` | Re-queue a failed job or an abandoned/stale job |
+| `DELETE /v1/jobs/{job_id}` | `jobs:delete` | `204` | Permanently delete source object versions, results, and filename metadata (idempotent) |
+| `GET /health/live` | *public* | `200` | Process liveness probe |
+| `GET /health/ready` | *public* | `200` / `503` | Dependency readiness check across DynamoDB, S3, and SQS *(do not expose publicly on AWS)* |
+
+Errors use `application/problem+json` with `title`, `status`, `detail`, `code`, and `correlation_id`. Rate limits return `429` and transient dependency outages return `503`, both with `Retry-After`. Request bodies without `Content-Length` return `411`; bodies above 16 KiB return `413`.
+
+- OpenAPI specification: [docs/contracts/openapi.json](docs/contracts/openapi.json)
+- Result schema: [docs/contracts/result.v1.schema.json](docs/contracts/result.v1.schema.json)
+- Runnable RAG ingestion client: [examples/sylla_ingestion.py](examples/sylla_ingestion.py) (`--output chunks.jsonl`)
+
+### Key Configuration (`KF_*`)
+
+Settings are validated via `pydantic-settings` in [src/knowledgeflow/config.py](src/knowledgeflow/config.py) — startup fails fast if `KF_ENVIRONMENT` mixes local and AWS settings or violates `parser_timeout < lease < visibility_timeout`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `KF_ENVIRONMENT` | `local` | `local` requires emulator endpoints; `aws` forbids them |
+| `KF_REQUESTS_PER_MINUTE` / `KF_DOCUMENTS_PER_DAY` | `300` / `1000` | Per-client atomic rate and quota limits |
+| `KF_MAX_DOCUMENT_BYTES` / `KF_MAX_PAGES` | `25 MiB` / `2000` | Hard intake bounds |
+| `KF_PARSER_TIMEOUT_SECONDS` | `120` | Subprocess kill timeout (must be `< KF_LEASE_SECONDS`) |
+| `KF_PARSER_MEMORY_BYTES` | `1 GiB` | Subprocess address-space limit (enforced on Linux) |
+| `KF_LEASE_SECONDS` / `KF_VISIBILITY_TIMEOUT_SECONDS` | `180` / `240` | Fencing lease & SQS visibility timeout |
+| `KF_MAX_RECEIVE_COUNT` / `KF_MAX_ATTEMPTS` | `4` / `10` | Deliveries before DLQ / total lifetime attempts incl. retries |
+
+Full reference and API key rotation guide: [docs/operations/configuration.md](docs/operations/configuration.md).
+
+---
+
+## Testing, Verification & Benchmarks
 
 ```bash
-make test               # unit tests, no containers
-make test-integration   # against the local database, storage and queue
-make check              # lint, types and all tests
-make crash-test         # kill workers and restart the database during processing
-make load-test          # measure throughput and latency
+make lint               # Ruff lint + format check
+make types              # mypy --strict
+make test               # 153 unit tests (no containers required)
+make test-integration   # 24 integration tests against Docker Compose emulators
+make check              # lint + types + unit + integration
+make audit              # pip-audit dependency vulnerability scan (locked + hashed)
+make crash-test         # Kill workers & restart DynamoDB mid-flight (temporary stack)
+make load-test          # Throughput & latency benchmark (temporary stack)
 ```
 
-GitHub Actions runs the 153 unit tests and 24 integration tests on every push.
+Every push to `main` and every pull request runs **lint, strict types, unit tests, dependency audit, integration tests, and the full containerized `make up demo` end-to-end check** in [GitHub Actions](.github/workflows/ci.yml).
 
-The integration tests create uniquely named resources and refuse any endpoint that is not on localhost. The last two commands use a separate, temporary stack. [Measured results](docs/performance.md) describe one laptop, not AWS.
+### Measured Local Results
 
-<br/>
+> **Disclaimer:** Recorded on a single laptop (**Apple M4, 10 cores, 24 GB RAM, OrbStack, Python 3.14**) against local emulators—**not AWS**. Use these figures to understand system behavior and bottleneck shape, not cloud latency or cost.
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+| Check | Result |
+| --- | --- |
+| **Load test** (`90` docs, `8` parallel clients: TXT + 10p PDF + 60p PDF) | `0` failed · **229–273 docs/min** (1 worker) · **671–704 docs/min** (4 workers) on quiet host |
+| **Latency (4 workers, Dec 25 run)** | Processing p50/p95: `277 / 404 ms` · Queue wait p50/p95: `1.8 / 3.3 s` · E2E p50/p95: `2.7 / 5.6 s` |
+| **Crash recovery** (`60` × 150-page PDFs, `6` worker kills, DB restart) | **60 / 60 completed** · exactly `1` result object per job · `0` lost or duplicated |
+| **Outage drills** (event bridge, SQS, S3 restarts; full container recreation) | **100% recovered**, zero lost jobs, `40` concurrent idempotent calls → `1` job |
+| **Hostile PDFs** (1 GB bomb, 3M operators, deep nesting, page loop) | Each terminated cleanly within `2 s` without harming the worker |
+| **Lambda images locally** (`aws/api.py`, `aws/worker.py` in Python 3.14 image) | Requests served, missing upload failed cleanly, partial batch returned only malformed message |
 
-<br/>
+Full methodology and variance across busy vs. quiet host runs: [docs/performance.md](docs/performance.md).
 
-## Repository Layout
+---
+
+## Security & Reliability
+
+- **Treat every document as hostile:** magic-byte inspection, PDF subprocess resource caps, no credentials passed to parser processes, filename stripping from object keys.
+- **Strict tenant boundaries:** `CLIENT#<id>` in DynamoDB partition keys, hashed constant-time API key comparison, scoped & expiring credentials, `404` on foreign jobs.
+- **Resilient retries:** exponential backoff with jitter (`5s` → `300s`), dead-letter queue inspection & safe replay (`make replay`), and TTL cleanup on idempotency records (24 h), counters (1 h post-window), abandoned uploads (7 d), and deleted jobs (30 d).
+
+### Known Limitations
+
+- Supports **PDF and UTF-8 plain text** only (no OCR; scanned PDFs fail with `NO_EXTRACTABLE_TEXT`).
+- Tables and multi-column PDF layouts lose structural formatting during extraction.
+- The parser subprocess enforces resource caps but is not a kernel sandbox ([ADR 0007](docs/adr/0007-isolated-pdf-parsing.md)).
+- Static hashed API keys are loaded at startup; short-lived IAM/JWT auth is planned before production ([ADR 0008](docs/adr/0008-client-access-control.md)).
+- IAM policies, DynamoDB transaction conflicts, native S3 notifications, CloudWatch EMF ingestion, cold starts, and per-document AWS cost are **not yet verified on live AWS**.
+
+Full threat model and accepted dev-tool audit exception: [SECURITY.md](SECURITY.md).
+
+---
+
+## Repository Structure
 
 ```text
-src/knowledgeflow/  API, worker, document processing and storage adapters
-tests/              Unit and integration tests
-docs/               Contracts, decision records, operations and performance notes
-examples/           Synthetic documents and the example Sylla client
-local/              Local emulator configuration
-scripts/            Load test, crash test, contract export and sample generation
+eventflow-ai-document-intake/
+├── .github/workflows/ci.yml   # CI: lint, strict mypy, unit + integration tests, pip-audit, demo
+├── compose.yaml               # Local hardened stack (DynamoDB Local, RustFS, ElasticMQ, API, Worker)
+├── Dockerfile                 # Production-style container image
+├── Makefile                   # One-command developer, test, audit, DLQ, and benchmark workflows
+├── src/knowledgeflow/         # Core Python package (named knowledgeflow; env prefix KF_*)
+│   ├── api/                   # FastAPI routes, Problem+JSON errors, auth, schemas
+│   ├── worker/                # Transport-independent SQS message handler & validation
+│   ├── services/              # Use cases (jobs.py, processor.py) — zero boto3 imports
+│   ├── processing/            # Extraction, subprocess isolation, normalization, chunking
+│   ├── domain/                # Job model, state machine, object keys, error codes
+│   ├── adapters/              # DynamoDB, S3, and SQS port implementations
+│   ├── aws/                   # Lambda entry points (Mangum API + partial-batch SQS worker)
+│   ├── local/                 # Local-only poller, event bridge, provisioning, EMF log reporter
+│   └── ops/                   # CLI tools for DLQ replay and API key generation
+├── tests/                     # 153 unit + 24 integration tests + hostile parser fixtures
+├── docs/
+│   ├── images/                # Visual assets used in this README
+│   ├── adr/                   # 9 Architecture Decision Records
+│   ├── contracts/             # Published openapi.json & result.v1.schema.json
+│   └── operations/            # Configuration, OrbStack, and TablePro guides
+├── examples/                  # Synthetic sample PDF/TXT & standalone ingestion client
+└── scripts/                   # Load test, crash test, contract export & sample generators
 ```
 
-<br/>
+---
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+## Roadmap
 
-<br/>
+- [x] **Phase 1 — Local Core:** FastAPI job API, PDF/TXT extraction, deterministic chunking, `result.v1.json`, Docker Compose stack, end-to-end demo
+- [x] **Phase 2 — Reliability & Security:** Subprocess PDF isolation, fencing leases, exponential backoff + jitter, DLQ replay, scoped/expiring API keys, rate limits, CloudWatch EMF structured logs, load & crash tests, Lambda handlers
+- [ ] **Phase 3 — AWS Infrastructure & Terraform:** Remote state & Terraform modules, least-privilege IAM, API Gateway + Lambda deployment, native S3 → SQS notifications, CloudWatch alarms/dashboards, GitHub OIDC CI/CD, cost measurement, and optional X-Ray/OpenTelemetry evaluation ([AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md))
+- [ ] **Phase 4 — Consumer Integration:** Connect a live downstream RAG/AI consumer with short-lived service authentication and per-user ownership enforcement
 
-## Known Limitations
-
-- PDF and plain text only. Scanned PDFs are rejected with a clear error, because there is no OCR.
-- Tables and multi-column layouts lose their structure during extraction.
-- A job stays `PENDING_UPLOAD` after the upload until a worker picks it up ([ADR 0003](docs/adr/0003-job-state-and-leases.md)).
-- API keys are static. Short-lived credentials are preferable before a production connection ([ADR 0008](docs/adr/0008-client-access-control.md)).
-- IAM cannot be tested locally, and nothing has been verified on real AWS.
-- There are no cost figures, because nothing has run on AWS.
-
-<br/>
-
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
-
-<br/>
+---
 
 ## Documentation Map
 
-| Document | Path |
+| Guide | Path |
 | --- | --- |
-| Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Security | [SECURITY.md](SECURITY.md) |
-| Development status | [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) |
-| Learning guide | [LEARNING.md](LEARNING.md) |
-| AWS roadmap | [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md) |
-| Performance | [docs/performance.md](docs/performance.md) |
-| Decision records | [docs/adr](docs/adr) |
-| Configuration | [docs/operations/configuration.md](docs/operations/configuration.md) |
-| OrbStack | [docs/operations/orbstack.md](docs/operations/orbstack.md) |
-| TablePro | [docs/operations/tablepro.md](docs/operations/tablepro.md) |
-| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Architecture & Failure Matrix | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Development Status & Audit Log | [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) |
+| Security & Threat Model | [SECURITY.md](SECURITY.md) |
+| AWS & Terraform Roadmap | [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md) |
+| Consumer Integration Guide | [docs/integration.md](docs/integration.md) |
+| Local Performance & Crash Tests | [docs/performance.md](docs/performance.md) |
+| Architecture Decision Records (9) | [docs/adr](docs/adr) |
+| Configuration & Key Rotation | [docs/operations/configuration.md](docs/operations/configuration.md) |
+| OrbStack Setup | [docs/operations/orbstack.md](docs/operations/orbstack.md) |
+| TablePro Local DB Inspection | [docs/operations/tablepro.md](docs/operations/tablepro.md) |
+| Learning Guide | [LEARNING.md](LEARNING.md) |
+| Contributing Guide | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
-<br/>
+---
 
-<img alt="" src="https://capsule-render.vercel.app/api?type=rect&color=0:0f172a,30:0ea5e9,60:22c55e,100:0f172a&height=2" width="100%"/>
+## Contributing & License
 
-<br/>
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for architecture rules, conditional-write test expectations, and contract versioning guidelines. Run `make check` and `make audit` before opening a pull request.
 
-## 🎯 Project Governance
+Released under the **MIT License** — see [LICENSE](LICENSE) for full terms and copyright attribution.
 
-### License
-
-Released under the **MIT License**; see [LICENSE](LICENSE).
-
-### Maintainer
-
-| Name | Role |
-| --- | --- |
-| Leo Alavi | Author |
-
-<br/>
+<br />
 
 <div align="center">
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0ea5e9?style=for-the-badge&logo=linkedin&logoColor=ffffff&labelColor=0f172a)](https://www.linkedin.com/in/leo-alavi/)
-[![GitHub](https://img.shields.io/badge/GitHub-Follow-22c55e?style=for-the-badge&logo=github&logoColor=ffffff&labelColor=0f172a)](https://github.com/leoalavi)
-[![Email](https://img.shields.io/badge/Email-Contact-f59e0b?style=for-the-badge&logo=gmail&logoColor=09090b&labelColor=0f172a)](mailto:leo@leoalavi.dev)
+[![GitHub Repository](https://img.shields.io/badge/GitHub-eventflow--ai--document--intake-0EA5E9?style=for-the-badge&logo=github&logoColor=white&labelColor=0B1120)](https://github.com/srinathdoggala-tech/eventflow-ai-document-intake)
+[![Profile](https://img.shields.io/badge/Maintainer-srinathdoggala--tech-22C55E?style=for-the-badge&logo=github&logoColor=white&labelColor=0B1120)](https://github.com/srinathdoggala-tech)
 
-<br/>
-
-_KnowledgeFlow is an independent, open-source project by Leo Alavi. It is not deployed to AWS._
+<sub><b>EventFlow AI</b> · Event-driven document intake built for reliability, provenance, and cloud portability.</sub>
 
 </div>

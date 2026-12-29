@@ -87,25 +87,27 @@ The load and crash tests were not involved: they stop workers inside Linux conta
 | Check | Result |
 | --- | --- |
 | `uv run ruff check .` | passed (`All checks passed!`) |
-| `uv run ruff format --check .` | passed (`90 files already formatted`) |
+| `uv run ruff format --check .` | passed (`92 files already formatted`) |
 | `uv run mypy --platform linux` | passed (`Success: no issues found in 42 source files`) |
 | `uv run mypy --platform win32` | passed (`Success: no issues found in 42 source files`) |
-| `uv run pytest -m "not integration"` (Windows, Python 3.14.7) | **160 passed, 3 skipped** (POSIX-only `SIGKILL`, `RLIMIT_FSIZE`, `RLIMIT_AS` in `test_isolation.py`), 25 deselected |
+| `uv run pytest -m "not integration"` (Windows, Python 3.14.7) | **169 passed, 3 skipped** (POSIX-only `SIGKILL`, `RLIMIT_FSIZE`, `RLIMIT_AS` in `test_isolation.py`), 25 deselected |
 | `terraform fmt -check -recursive` (`1.17.3`) | passed |
 | `terraform init -backend=false` (`hashicorp/aws v5.100.0`) | passed |
 | `terraform validate` (root + `storage`, `compute`, `api_gateway`) | passed (`Success! The configuration is valid.`) |
-| `terraform test` (mock-provider) | **5 passed, 0 failed** (root: 1, `storage`: 1, `compute`: 2, `api_gateway`: 1) |
+| `terraform test` (mock-provider) | **6 passed, 0 failed** (root: 1, `storage`: 2, `compute`: 2, `api_gateway`: 1) |
 | `make test-integration` & Docker Compose startup | **blocked locally**: Docker Desktop service is stopped and WSL is not installed on this Windows host. Verify on Linux CI or a host with Docker running. |
 | Live AWS deployment / `terraform apply` | **not run** (explicit approval required; no cloud costs incurred) |
 
-Fixes made during this audit:
+Fixes & improvements completed on 29 December 2026:
 
-- Guarded POSIX-only `resource` import and `setrlimit` calls in `src/knowledgeflow/processing/pdf.py` behind `sys.platform != "win32"` (Linux/macOS behavior unchanged), and skipped `SIGKILL` / `RLIMIT_FSIZE` / `RLIMIT_AS` tests on Windows in `tests/unit/test_isolation.py`.
+- Guarded POSIX-only `resource` import and `setrlimit` calls in `src/knowledgeflow/processing/pdf.py` behind `sys.platform != "win32"` (Linux/macOS behavior unchanged), added `os.umask(0o077)` on POSIX, and skipped `SIGKILL` / `RLIMIT_FSIZE` / `RLIMIT_AS` tests on Windows in `tests/unit/test_isolation.py`.
+- Strengthened PDF parser isolation in `src/knowledgeflow/processing/isolation.py`: empty temporary `cwd`, `close_fds=True`, and parent-side bounded stdout read (`max_chars * 4 + 2 MiB`) with unit tests (`test_child_runs_in_empty_isolated_working_directory`, `test_parent_bounds_oversized_parser_output`).
 - Added `s3:ListBucket` on `documents_bucket_arn` to the Worker IAM role (`infra/terraform/modules/iam/main.tf`) so `head_object` returns `404 NoSuchKey`/`NoSuchVersion` instead of `403 AccessDenied` for missing uploads.
-- Fixed `tests/unit/test_correlation.py` and `tests/integration/test_pipeline.py` to capture structured JSON logs synchronously on emit (matching production `configure_logging`) rather than formatting `caplog.records` after the `correlation_id` contextvar resets.
-- Added realistic multi-page PDF, zero-page PDF, corrupt PDF structure, and large multi-page limit tests in `tests/documents.py` and `tests/unit/test_processing.py`.
-- Formatted `locals.tf`, `modules/compute/main.tf`, and `modules/storage/main.tf`, added `mock_data "aws_iam_policy_document"` to `.tftest.hcl` files, and fixed root `stack.tftest.hcl` to assert against plan-known `local.documents_bucket_name != local.results_bucket_name`.
-- Added concise walkthrough script in [docs/architecture-walkthrough.md](docs/architecture-walkthrough.md).
+- Added optional prefix-scoped S3 retention rules (`documents_retention_days` for `uploads/`, `results_retention_days` for `results/`, default `null`) in Terraform + unit tests for DynamoDB TTLs and tenant-scoped cleanup in `tests/unit/test_retention.py`.
+- Added scanned image-only PDF (no OCR), mixed blank/table-like multi-page PDF, realistic structured PDF, zero-page PDF, corrupt PDF, and multilingual/emoji/oversized TXT tests in `tests/documents.py` and `tests/unit/test_processing.py`.
+- Fixed `tests/unit/test_correlation.py` and `tests/integration/test_pipeline.py` to format JSON logs synchronously on emit rather than after `correlation_id` contextvar reset.
+- Added [docs/operations/auth-migration.md](docs/operations/auth-migration.md) (AWS IAM SigV4 & JWT migration path) and [docs/architecture-walkthrough.md](docs/architecture-walkthrough.md).
+- Replaced leftover `KnowledgeFlow` display branding with `EventFlow AI` across docs, API title (`openapi.json` regenerated), sample PDF metadata (regenerated), and CloudWatch EMF namespace (`EventFlowAI` across Python, Terraform, tests, and deployment docs), keeping `src/knowledgeflow/`, `KF_*`, and local emulator names stable.
 
 Nothing in `infra/terraform/` has been applied to AWS.
 

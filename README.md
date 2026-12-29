@@ -16,7 +16,7 @@
 ![Pydantic v2](https://img.shields.io/badge/Pydantic-v2-E92063?style=for-the-badge&logo=pydantic&logoColor=white)
 ![Docker Compose](https://img.shields.io/badge/Docker_Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![AWS S3 · SQS · DynamoDB](https://img.shields.io/badge/AWS_APIs-S3_%C2%B7_SQS_%C2%B7_DynamoDB-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)
-![pytest 163 unit · 25 integration](https://img.shields.io/badge/Tests-163_Unit_%C2%B7_25_Integration-6E9F18?style=for-the-badge&logo=pytest&logoColor=white)
+![pytest 172 unit · 25 integration](https://img.shields.io/badge/Tests-172_Unit_%C2%B7_25_Integration-6E9F18?style=for-the-badge&logo=pytest&logoColor=white)
 ![mypy strict](https://img.shields.io/badge/mypy-strict-2A6DB2?style=for-the-badge)
 ![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=for-the-badge)
 
@@ -52,11 +52,11 @@ Transparency matters more than buzzwords. Here is exactly what is built, tested 
 
 | Component | Status | Notes |
 | --- | --- | --- |
-| FastAPI API, async worker, PDF/TXT parsing, chunking, retries, leases, RBAC scopes | **Implemented & Locally Tested** | `160 passed, 3 POSIX-skipped` on Windows Python 3.14; full Linux suite runs in GitHub Actions CI |
+| FastAPI API, async worker, PDF/TXT parsing, chunking, retries, leases, RBAC scopes | **Implemented & Locally Tested** | `169 passed, 3 POSIX-skipped` on Windows Python 3.14; full Linux suite runs in GitHub Actions CI |
 | Storage, database & queue (`S3`, `DynamoDB`, `SQS` APIs) | **Implemented (Local Emulation Only)** | Tested previously on macOS/OrbStack (`RustFS`, `DynamoDB Local`, `ElasticMQ`); **not** run on this Windows host (Docker Desktop/WSL2 inactive) and **never** run on live AWS |
 | Distributed correlation & observability | **Implemented & Locally Tested** | `X-Correlation-ID` propagated API → Job → Queue (`job.retry`) → Worker Logs → `result.v1.json` + CloudWatch EMF JSON logs; OpenTelemetry deferred ([ADR 0009](docs/adr/0009-metrics-in-logs.md)) |
 | AWS Lambda handlers (`aws/api.py`, `aws/worker.py`) & `Dockerfile.lambda` | **Implemented (Not Yet Deployed)** | Handlers verified locally in the AWS Lambda Python 3.14 image with `Mangum` and `ReportBatchItemFailures`; `Dockerfile.lambda` authored, not yet built/pushed to ECR |
-| AWS Terraform (`infra/terraform/`): S3, SQS+DLQ, DynamoDB, Lambda, API Gateway, IAM, CloudWatch, ECR | **Validated & Mock-Tested (Not Applied to AWS)** | `terraform fmt -check`, `init -backend=false`, `validate`, and **5/5** mock-provider `.tftest.hcl` tests pass on Terraform `1.17.3` (`aws v5.100.0`). **Not applied or verified on live AWS.** |
+| AWS Terraform (`infra/terraform/`): S3, SQS+DLQ, DynamoDB, Lambda, API Gateway, IAM, CloudWatch, ECR | **Validated & Mock-Tested (Not Applied to AWS)** | `terraform fmt -check`, `init -backend=false`, `validate`, and **6/6** mock-provider `.tftest.hcl` tests pass on Terraform `1.17.3` (`aws v5.100.0`), including optional retention rules. **Not applied or verified on live AWS.** |
 | Consumer integration | **Example Client** | Standalone runnable script in [examples/sylla_ingestion.py](examples/sylla_ingestion.py) using synthetic fixtures |
 
 See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the full audit trail and everything not yet verified against real AWS.
@@ -73,7 +73,7 @@ See [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for the full audit trail and 
 | **Isolated PDF Parsing** | Every PDF is parsed in a child subprocess with hard limits on wall time, address space (Linux), and output size—and **zero** cloud credentials or app settings passed down ([ADR 0007](docs/adr/0007-isolated-pdf-parsing.md)). |
 | **Single-Table Multi-Tenancy** | DynamoDB keys prefix every record with `CLIENT#<id>` (`JOB#<uuidv7>`, `IDEMPOTENCY#<sha256>`, `RATE#<name>#<window>`). Cross-tenant lookups return `404`, never `403`. |
 | **Hardened API Contracts** | RFC 9457 `application/problem+json` errors, `Retry-After` on `429`/`503`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and SHA-256 hashed API keys with scopes and expiry. |
-| **Zero-PII Telemetry** | Structured JSON logs carry correlation IDs, codes, sizes, and timings using CloudWatch Embedded Metric Format (EMF). Filenames, document text, presigned URLs, and exception messages are never logged. |
+| **Zero-PII Telemetry** | Structured JSON logs carry correlation IDs, codes, sizes, and timings using CloudWatch Embedded Metric Format (EMF, namespace `EventFlowAI`). Filenames, document text, presigned URLs, and exception messages are never logged. |
 | **Clean Hexagonal Architecture** | `services/` and `processing/` never import `boto3`. Core failure semantics are tested deterministically with in-memory fakes and identically across local poller and Lambda handlers. |
 
 ---
@@ -160,7 +160,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the single-table schema, failure matr
 <br />
 
 1. **Upload** — Client uploads PDF or UTF-8 plain text directly to S3 using the size-locked presigned POST form. Subsequent uploads with the same form are pruned automatically; the first claimed version remains immutable.
-2. **Isolate & Parse** — The worker validates content bytes (never trusting declared MIME headers) and parses PDFs inside a resource-capped subprocess using `pypdf`. Scanned PDFs, encrypted PDFs, malformed files, and parser bombs fail fast with explicit error codes.
+2. **Isolate & Parse** — The worker validates content bytes (never trusting declared MIME headers) and parses PDFs inside an empty-`cwd`, resource-capped subprocess with bounded stdout reads using `pypdf`. **OCR is not supported** — scanned/image-only PDFs, encrypted PDFs, malformed files, and parser bombs fail fast with explicit error codes (`NO_EXTRACTABLE_TEXT`, `ENCRYPTED_DOCUMENT`, `MALFORMED_DOCUMENT`, `LIMIT_EXCEEDED`).
 3. **Normalize** — Extracted text is normalized with Unicode code-point offsets and page-span mappings so every chunk retains exact source citations.
 4. **Chunk & Deliver** — Character-based overlapping chunking (`max_chars`: 100–20,000, default `1200`; `overlap_chars`: default `150`, [ADR 0005](docs/adr/0005-character-based-chunking.md)) produces deterministic `chunk_id` and `sha256` digests written as `result.v1.json`.
 
@@ -318,7 +318,7 @@ Full reference and API key rotation guide: [docs/operations/configuration.md](do
 ```bash
 make lint               # Ruff lint + format check
 make types              # mypy --strict
-make test               # 163 unit tests (160 pass + 3 POSIX-skipped on Windows; all 163 on Linux)
+make test               # 172 unit tests (169 pass + 3 POSIX-skipped on Windows; all 172 on Linux)
 make test-integration   # 25 integration tests against Docker Compose emulators
 make check              # lint + types + unit + integration
 make audit              # pip-audit dependency vulnerability scan (locked + hashed)
@@ -355,7 +355,7 @@ Modular Terraform definitions live in [`infra/terraform/`](infra/terraform/) alo
 | --- | --- |
 | `modules/ecr` | Optional private ECR repo, immutable tags, scan-on-push, lifecycle policy, AES256/KMS encryption |
 | `modules/dynamodb` | Single-table `PK`/`SK`, `PAY_PER_REQUEST`, `expires_at` TTL, SSE, PITR, deletion protection |
-| `modules/storage` | Private versioned `documents` & `results` S3 buckets, public access block, `BucketOwnerEnforced`, SSE, TLS-only policy, lifecycle rules |
+| `modules/storage` | Private versioned `documents` & `results` S3 buckets, public access block, `BucketOwnerEnforced`, SSE, TLS-only policy, noncurrent & optional prefix-scoped retention lifecycle rules (`documents_retention_days`, `results_retention_days`) |
 | `modules/queues` | SQS processing queue + 14-day DLQ, redrive & redrive-allow policies, SSE, TLS-only & conditioned `s3.amazonaws.com` send policy |
 | `modules/iam` | Separate least-privilege API and Worker execution roles (zero wildcard `*` resource grants; Worker omits `KF_API_KEYS`, `PutItem`/`Query`/`Scan`, document `PutObject`, result `GetObject`) |
 | `modules/compute` | Image-based API & Worker Lambdas (`log_format = "Text"` for raw EMF), SQS mapping with `ReportBatchItemFailures` & `maximum_concurrency`, invariant preconditions |
@@ -378,7 +378,8 @@ Native S3 `s3:ObjectCreated:*` (`uploads/` prefix) → SQS notification is wired
 - Tables and multi-column PDF layouts lose structural formatting during extraction.
 - The parser subprocess enforces resource caps but is not a kernel sandbox ([ADR 0007](docs/adr/0007-isolated-pdf-parsing.md)).
 - Windows unit-test compatibility: `src/knowledgeflow/processing/pdf.py` guards POSIX `resource` behind `sys.platform != "win32"` (preserving all Linux/macOS resource limits); `SIGKILL`, `RLIMIT_FSIZE`, and `RLIMIT_AS` tests skip automatically on Windows (`RLIMIT_AS` also skips on macOS). Production workers run in Linux containers only.
-- Static hashed API keys are loaded at startup; short-lived IAM/JWT auth is planned before production ([ADR 0008](docs/adr/0008-client-access-control.md)).
+- Internal package naming kept stable: the Python package stays `src/knowledgeflow/`, env vars stay `KF_*`, and local Docker Compose defaults stay `knowledgeflow-local-*` to avoid breaking imports or existing local volumes. Display branding, OpenAPI title, and CloudWatch EMF namespace (`EventFlowAI`) use EventFlow AI.
+- Static hashed API keys are loaded at startup; see [docs/operations/auth-migration.md](docs/operations/auth-migration.md) for the AWS IAM SigV4 / JWT migration path ([ADR 0008](docs/adr/0008-client-access-control.md)).
 - IAM policies, DynamoDB transaction conflicts, native S3 notifications, CloudWatch EMF ingestion, cold starts, and per-document AWS cost are **not yet verified on live AWS**.
 
 Full threat model and accepted dev-tool audit exception: [SECURITY.md](SECURITY.md).
@@ -438,6 +439,7 @@ eventflow-ai-document-intake/
 | Architecture & Failure Matrix | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Development Status & Audit Log | [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) |
 | Security & Threat Model | [SECURITY.md](SECURITY.md) |
+| API Auth Migration Guide (IAM / JWT) | [docs/operations/auth-migration.md](docs/operations/auth-migration.md) |
 | AWS Deployment & Teardown Guide | [docs/operations/aws-deployment.md](docs/operations/aws-deployment.md) |
 | AWS & Terraform Learning Roadmap | [AWS_LEARNING_ROADMAP.md](AWS_LEARNING_ROADMAP.md) |
 | Consumer Integration Guide | [docs/integration.md](docs/integration.md) |
